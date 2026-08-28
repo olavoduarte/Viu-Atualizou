@@ -1,0 +1,10 @@
+export function createId(prefix: string): string {
+  const randomUuid = globalThis.crypto?.randomUUID?.();
+
+  if (randomUuid) {
+    return `${prefix}_${randomUuid}`;
+  }
+
+  const randomPart = Math.random().toString(36).slice(2, 10);
+  return `${prefix}_${Date.now().toString(36)}_${randomPart}`;
+}
