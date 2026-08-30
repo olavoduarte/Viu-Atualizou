@@ -11,9 +11,12 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "setup:users": "node scripts/create-initial-users.mjs",
+    "import:legacy": "node scripts/import-legacy-data.mjs",
     "visual:check": "node scripts/visual-check.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.112.4",
     "lucide-react": "^1.34.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

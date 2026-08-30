@@ -1,0 +1,398 @@
+import type { SupabaseClient, User } from "@supabase/supabase-js";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PropsWithChildren,
+} from "react";
+
+import {
+  getSupabaseClient,
+  supabaseConfigurationError,
+} from "../lib/supabase";
+import type { AuthContextValue, AuthMember } from "./types";
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+type UnknownRecord = Record<string, unknown>;
+
+function stringValue(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function nullableString(value: unknown): string | null {
+  return stringValue(value) || null;
+}
+
+function normalizeMember(value: unknown, user: User): AuthMember {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("O cadastro de membro vinculado à conta é inválido.");
+  }
+
+  const record = value as UnknownRecord;
+  const id = stringValue(record.id);
+  const authUserId = stringValue(record.auth_user_id);
+  const nome = stringValue(record.nome ?? record.name);
+
+  if (!id || authUserId !== user.id || !nome) {
+    throw new Error("O cadastro de membro vinculado à conta é inválido.");
+  }
+
+  const facialRegisteredAt = nullableString(record.facial_registered_at);
+
+  return {
+    id,
+    authUserId,
+    nome,
+    email: stringValue(record.email) || user.email || "",
+    foto: nullableString(record.foto ?? record.photo_url ?? record.photo),
+    role: record.role === "admin" ? "admin" : "member",
+    facialRegistered: Boolean(facialRegisteredAt),
+    facialRegisteredAt,
+    createdAt: nullableString(record.created_at ?? record.createdAt),
+    updatedAt: nullableString(record.updated_at ?? record.updatedAt),
+  };
+}
+
+function friendlyAuthError(error: unknown, fallback: string): Error {
+  if (!(error instanceof Error)) return new Error(fallback);
+
+  const message = error.message.toLocaleLowerCase("en-US");
+  if (message.includes("invalid login credentials")) {
+    return new Error("Email ou senha incorretos.");
+  }
+  if (message.includes("email not confirmed")) {
+    return new Error("Confirme seu email antes de entrar.");
+  }
+  if (message.includes("password should be at least")) {
+    return new Error("A nova senha não atende ao tamanho mínimo exigido.");
+  }
+  if (message.includes("same password")) {
+    return new Error("Escolha uma senha diferente da atual.");
+  }
+  if (message.includes("rate limit")) {
+    return new Error("Muitas tentativas em pouco tempo. Aguarde e tente novamente.");
+  }
+
+  return new Error(error.message || fallback);
+}
+
+function requireClient(): SupabaseClient {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error(
+      supabaseConfigurationError ??
+        "O serviço de autenticação não está configurado.",
+    );
+  }
+  return client;
+}
+
+async function fetchMember(client: SupabaseClient, user: User): Promise<AuthMember> {
+  const { data, error } = await client
+    .from("members")
+    .select("*")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(
+      "Não foi possível carregar o perfil vinculado à sua conta. Tente novamente.",
+    );
+  }
+  if (!data) {
+    throw new Error(
+      "Esta conta ainda não está vinculada a um membro do Viu? Atualizou.",
+    );
+  }
+
+  return normalizeMember(data, user);
+}
+
+export function AuthProvider({ children }: PropsWithChildren) {
+  const [user, setUser] = useState<User | null>(null);
+  const [member, setMember] = useState<AuthMember | null>(null);
+  const [bootstrapping, setBootstrapping] = useState(true);
+  const [memberLoading, setMemberLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(
+    supabaseConfigurationError,
+  );
+  const requestIdRef = useRef(0);
+
+  const applyUser = useCallback(async (nextUser: User | null) => {
+    const requestId = ++requestIdRef.current;
+    setUser(nextUser);
+
+    if (!nextUser) {
+      setMember(null);
+      setMemberLoading(false);
+      setAuthError(supabaseConfigurationError);
+      return null;
+    }
+
+    setMember((current) =>
+      current?.authUserId === nextUser.id ? current : null,
+    );
+    setMemberLoading(true);
+    setAuthError(null);
+
+    try {
+      const nextMember = await fetchMember(requireClient(), nextUser);
+      if (requestId === requestIdRef.current) {
+        setMember(nextMember);
+      }
+      return nextMember;
+    } catch (error) {
+      if (requestId === requestIdRef.current) {
+        setMember(null);
+        setAuthError(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível carregar seu perfil.",
+        );
+      }
+      throw error;
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setMemberLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const client = getSupabaseClient();
+    if (!client) {
+      setBootstrapping(false);
+      return undefined;
+    }
+
+    let active = true;
+
+    const bootstrap = async () => {
+      try {
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        if (!active) return;
+        await applyUser(data.session?.user ?? null);
+      } catch (error) {
+        if (!active) return;
+        setUser(null);
+        setMember(null);
+        setAuthError(
+          friendlyAuthError(
+            error,
+            "Não foi possível restaurar sua sessão.",
+          ).message,
+        );
+      } finally {
+        if (active) setBootstrapping(false);
+      }
+    };
+
+    void bootstrap();
+
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+
+      // Keep Supabase auth callbacks synchronous. Profile loading starts after
+      // the auth client releases its internal session lock.
+      globalThis.setTimeout(() => {
+        if (!active) return;
+        void applyUser(session?.user ?? null).catch(() => undefined);
+      }, 0);
+    });
+
+    return () => {
+      active = false;
+      requestIdRef.current += 1;
+      subscription.unsubscribe();
+    };
+  }, [applyUser]);
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const normalizedEmail = email.trim().toLocaleLowerCase("en-US");
+      if (!normalizedEmail || !password) {
+        throw new Error("Informe seu email e sua senha.");
+      }
+
+      const client = requireClient();
+      const { data, error } = await client.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      });
+
+      if (error || !data.user) {
+        throw friendlyAuthError(error, "Não foi possível entrar.");
+      }
+
+      try {
+        await applyUser(data.user);
+      } catch (memberError) {
+        await client.auth.signOut({ scope: "local" });
+        await applyUser(null);
+        throw memberError;
+      }
+    },
+    [applyUser],
+  );
+
+  const signOut = useCallback(async () => {
+    const client = getSupabaseClient();
+    requestIdRef.current += 1;
+    setUser(null);
+    setMember(null);
+    setMemberLoading(false);
+
+    if (!client) {
+      setAuthError(supabaseConfigurationError);
+      return;
+    }
+
+    const { error } = await client.auth.signOut({ scope: "local" });
+    if (error) {
+      throw friendlyAuthError(error, "Não foi possível encerrar a sessão.");
+    }
+    setAuthError(null);
+  }, []);
+
+  const resetPassword = useCallback(async (email: string) => {
+    const normalizedEmail = email.trim().toLocaleLowerCase("en-US");
+    if (!normalizedEmail) throw new Error("Informe seu email.");
+
+    const { error } = await requireClient().auth.resetPasswordForEmail(
+      normalizedEmail,
+      { redirectTo: `${window.location.origin}/minha-conta?recovery=1` },
+    );
+    if (error) {
+      throw friendlyAuthError(
+        error,
+        "Não foi possível enviar o email de recuperação.",
+      );
+    }
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    const { data, error } = await requireClient().auth.getUser();
+    if (error || !data.user) {
+      await applyUser(null);
+      throw friendlyAuthError(error, "Sua sessão expirou. Entre novamente.");
+    }
+    await applyUser(data.user);
+  }, [applyUser]);
+
+  const revalidatePassword = useCallback(
+    async (password: string) => {
+      if (!user?.email || !password) {
+        throw new Error("Informe sua senha atual.");
+      }
+
+      const { data, error } = await requireClient().auth.signInWithPassword({
+        email: user.email,
+        password,
+      });
+      if (error || data.user?.id !== user.id) {
+        throw friendlyAuthError(error, "Não foi possível confirmar sua senha.");
+      }
+      await applyUser(data.user);
+    },
+    [applyUser, user],
+  );
+
+  const updateMemberName = useCallback(
+    async (name: string) => {
+      const nome = name.trim();
+      if (nome.length < 2 || nome.length > 100) {
+        throw new Error("O nome deve ter entre 2 e 100 caracteres.");
+      }
+      if (!user || !member) throw new Error("Sua sessão expirou.");
+
+      const { error } = await requireClient().rpc("update_my_member_name", {
+        p_nome: nome,
+      });
+
+      if (error) {
+        throw new Error("Não foi possível atualizar seu nome.");
+      }
+      await applyUser(user);
+    },
+    [applyUser, member, user],
+  );
+
+  const updateEmail = useCallback(
+    async (email: string) => {
+      const normalizedEmail = email.trim().toLocaleLowerCase("en-US");
+      if (!normalizedEmail) throw new Error("Informe o novo email.");
+
+      const { data, error } = await requireClient().auth.updateUser({
+        email: normalizedEmail,
+      });
+      if (error) {
+        throw friendlyAuthError(error, "Não foi possível atualizar seu email.");
+      }
+      await applyUser(data.user);
+    },
+    [applyUser],
+  );
+
+  const updatePassword = useCallback(async (password: string) => {
+    if (password.length < 8) {
+      throw new Error("A nova senha deve ter pelo menos 8 caracteres.");
+    }
+
+    const { error } = await requireClient().auth.updateUser({ password });
+    if (error) {
+      throw friendlyAuthError(error, "Não foi possível atualizar sua senha.");
+    }
+  }, []);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      member,
+      isAuthenticated: Boolean(user && member),
+      isLoading: bootstrapping || Boolean(user && !member && memberLoading),
+      authError,
+      configurationError: supabaseConfigurationError,
+      signIn,
+      signOut,
+      resetPassword,
+      refreshUser,
+      revalidatePassword,
+      updateMemberName,
+      updateEmail,
+      updatePassword,
+    }),
+    [
+      authError,
+      bootstrapping,
+      member,
+      memberLoading,
+      refreshUser,
+      resetPassword,
+      revalidatePassword,
+      signIn,
+      signOut,
+      updateEmail,
+      updateMemberName,
+      updatePassword,
+      user,
+    ],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth deve ser usado dentro de AuthProvider.");
+  }
+  return context;
+}

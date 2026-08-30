@@ -2,15 +2,20 @@ import { ArrowRight, ShieldAlert, Sparkles, UserRound, Users } from "lucide-reac
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { useAuth } from "../auth/AuthContext";
 import { WarningForm } from "../components/forms/WarningForm";
 import { PageHeader } from "../components/layout";
 import { Avatar, Badge, Button, Card, CardContent, Modal, useToast } from "../components/ui";
+import { FaceVerificationCancelledError, useFaceVerification } from "../facial";
 import { useAppStore } from "../hooks/useAppStore";
+import { addWarningRequest } from "../services/operationService";
 import type { Member } from "../types";
 import { formatRelativeTime } from "../utils";
 
 export function MembersPage() {
-  const { members, ranking, addWarning } = useAppStore();
+  const { members, ranking, performVerifiedOperation } = useAppStore();
+  const { member: actor } = useAuth();
+  const { requireFaceVerification } = useFaceVerification();
   const toast = useToast();
   const [warningTarget, setWarningTarget] = useState<Member | null>(null);
 
@@ -68,12 +73,20 @@ export function MembersPage() {
         {warningTarget && (
           <WarningForm
             members={members}
+            actor={actor!}
             memberId={warningTarget.id}
             onCancel={() => setWarningTarget(null)}
-            onSubmit={(warning) => {
-              addWarning(warning);
-              setWarningTarget(null);
-              toast.success("Advertência adicionada.");
+            onSubmit={async (warning) => {
+              const request = addWarningRequest(warning);
+              try {
+                const proof = await requireFaceVerification(request);
+                await performVerifiedOperation(request, proof);
+                setWarningTarget(null);
+                toast.success("Advertência adicionada.");
+              } catch (operationError) {
+                if (operationError instanceof FaceVerificationCancelledError) return;
+                throw operationError;
+              }
             }}
           />
         )}

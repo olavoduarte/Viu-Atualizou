@@ -16,7 +16,14 @@ export interface Member {
   id: string;
   nome: string;
   foto: string | null;
+  /** Initial email is only an attribute; the stable identity is authUserId/id. */
+  email?: string;
+  authUserId?: string | null;
+  role?: "admin" | "member";
+  facialRegistered?: boolean;
+  facialRegisteredAt?: string | null;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface Update {
@@ -54,7 +61,6 @@ export interface PersistedAppState {
 }
 
 export interface UpdateDraft {
-  membroId: string;
   tipo: UpdateType;
   aula?: string;
   sala?: string;
@@ -66,20 +72,56 @@ export interface UpdateDraft {
 export type UpdateChanges = Partial<
   Pick<
     Update,
-    "membroId" | "tipo" | "aula" | "sala" | "local" | "descricao" | "dataHora"
+    "tipo" | "aula" | "sala" | "local" | "descricao" | "dataHora"
   >
 >;
 
 export interface WarningDraft {
+  /** Target member. The actor always comes from the authenticated session. */
   membroId: string;
-  aplicadoPor: string;
   motivo: string;
   dataHora?: string;
 }
 
 export type WarningChanges = Partial<
-  Pick<Warning, "membroId" | "aplicadoPor" | "motivo" | "dataHora">
+  Pick<Warning, "membroId" | "motivo" | "dataHora">
 >;
+
+export type SensitiveAction =
+  | "CREATE_UPDATE"
+  | "UPDATE_UPDATE"
+  | "DELETE_UPDATE"
+  | "ADD_WARNING"
+  | "DELETE_WARNING"
+  | "UPDATE_MEMBER_PHOTO";
+
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonValue =
+  | JsonPrimitive
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+export type SensitivePayload = Record<string, JsonValue>;
+
+export interface FaceVerificationRequest {
+  action: SensitiveAction;
+  payload: SensitivePayload;
+}
+
+export interface FaceVerificationProof {
+  token: string;
+  expiresAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  userId: string;
+  memberId: string;
+  action: SensitiveAction | "REGISTER_FACE" | "REREGISTER_FACE" | "LEGACY_IMPORT";
+  entity: string;
+  entityId: string | null;
+  facialVerified: boolean;
+  createdAt: string;
+}
 
 export interface MemberStats {
   memberId: string;

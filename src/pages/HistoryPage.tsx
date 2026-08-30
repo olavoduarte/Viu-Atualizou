@@ -2,19 +2,24 @@ import { Filter, History, Plus, RotateCcw, Search, SlidersHorizontal } from "luc
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { useAuth } from "../auth/AuthContext";
 import { UpdateItem } from "../components/features";
 import { Field, Select, TextInput } from "../components/forms/FormControls";
 import { UpdateForm } from "../components/forms/UpdateForm";
 import { PageHeader } from "../components/layout";
 import { Button, Card, CardContent, ConfirmDialog, EmptyState, Modal, useToast } from "../components/ui";
+import { FaceVerificationCancelledError, useFaceVerification } from "../facial";
 import { useAppStore } from "../hooks/useAppStore";
+import { deleteUpdateRequest, updateUpdateRequest } from "../services/operationService";
 import { UPDATE_TYPES, type Update, type UpdateFilters } from "../types";
 import { filterUpdates } from "../utils";
 
 const EMPTY_FILTERS: UpdateFilters = {};
 
 export function HistoryPage() {
-  const { members, updates, updateUpdate, deleteUpdate } = useAppStore();
+  const { members, updates, performVerifiedOperation } = useAppStore();
+  const { member } = useAuth();
+  const { requireFaceVerification } = useFaceVerification();
   const navigate = useNavigate();
   const toast = useToast();
   const [filters, setFilters] = useState<UpdateFilters>(EMPTY_FILTERS);
@@ -110,13 +115,20 @@ export function HistoryPage() {
       <Modal open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)} title="Editar atualização" description="A edição não adiciona um novo ponto de ATT." size="lg">
         {editing && (
           <UpdateForm
-            members={members}
+            member={member!}
             update={editing}
             onCancel={() => setEditing(null)}
-            onSubmit={(values) => {
-              updateUpdate(editing.id, values);
-              setEditing(null);
-              toast.success("Atualização editada com sucesso.");
+            onSubmit={async (values) => {
+              const request = updateUpdateRequest(editing.id, values);
+              try {
+                const proof = await requireFaceVerification(request);
+                await performVerifiedOperation(request, proof);
+                setEditing(null);
+                toast.success("Atualização editada com sucesso.");
+              } catch (operationError) {
+                if (operationError instanceof FaceVerificationCancelledError) return;
+                throw operationError;
+              }
             }}
           />
         )}
@@ -128,11 +140,21 @@ export function HistoryPage() {
         title="Remover atualização"
         description="Deseja realmente remover esta atualização? O ponto de ATT do responsável também será removido."
         confirmLabel="Remover atualização"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deleting) return;
-          deleteUpdate(deleting.id);
-          setDeleting(null);
-          toast.success("Atualização removida.");
+          const request = deleteUpdateRequest(deleting.id);
+          try {
+            const proof = await requireFaceVerification(request);
+            await performVerifiedOperation(request, proof);
+            setDeleting(null);
+            toast.success("Atualização removida.");
+          } catch (operationError) {
+            if (operationError instanceof FaceVerificationCancelledError) return;
+            toast.error(
+              "Não foi possível remover a atualização.",
+              operationError instanceof Error ? operationError.message : undefined,
+            );
+          }
         }}
       />
     </div>

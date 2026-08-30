@@ -2,6 +2,7 @@ import { CalendarClock, Check } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 
 import { UPDATE_TYPES, type Member, type Update, type UpdateDraft } from "../../types";
+import { Avatar } from "../ui/Avatar";
 import { Button } from "../ui/Button";
 import { Field, Select, Textarea, TextInput } from "./FormControls";
 
@@ -20,7 +21,7 @@ function nowForInput(): string {
 export type UpdateFormValues = Omit<UpdateDraft, "dataHora"> & { dataHora: string };
 
 interface UpdateFormProps {
-  members: Member[];
+  member: Pick<Member, "id" | "nome" | "foto">;
   initialValues?: Partial<UpdateDraft>;
   update?: Update | null;
   compact?: boolean;
@@ -30,7 +31,7 @@ interface UpdateFormProps {
 }
 
 export function UpdateForm({
-  members,
+  member,
   initialValues,
   update,
   compact = false,
@@ -41,7 +42,6 @@ export function UpdateForm({
   const formId = useId();
   const defaults = useMemo(
     () => ({
-      membroId: update?.membroId ?? initialValues?.membroId ?? members[0]?.id ?? "",
       tipo: update?.tipo ?? initialValues?.tipo ?? UPDATE_TYPES[0],
       aula: update?.aula ?? initialValues?.aula ?? "",
       sala: update?.sala ?? initialValues?.sala ?? "",
@@ -49,7 +49,7 @@ export function UpdateForm({
       descricao: update?.descricao ?? initialValues?.descricao ?? "",
       dataHora: toDatetimeLocal(update?.dataHora ?? initialValues?.dataHora ?? "") || nowForInput(),
     }),
-    [initialValues, members, update],
+    [initialValues, update],
   );
 
   const [values, setValues] = useState(defaults);
@@ -64,11 +64,6 @@ export function UpdateForm({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!values.membroId) {
-      setError("Selecione quem está fazendo a atualização.");
-      return;
-    }
-
     setSubmitting(true);
     setError("");
     try {
@@ -90,22 +85,22 @@ export function UpdateForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Responsável" htmlFor={`${formId}-member`} error={error || undefined}>
-          <Select
-            id={`${formId}-member`}
-            value={values.membroId}
-            onChange={(event) => set("membroId", event.target.value)}
-            required
-          >
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
+        <div>
+          <p className="mb-1.5 text-sm font-semibold text-gray-800">
+            Publicada por
+          </p>
+          <div className="flex min-h-11 items-center gap-3 rounded-lg border border-emerald-100 bg-emerald-50/70 px-3 py-2">
+            <Avatar name={member.nome} src={member.foto} size="xs" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-gray-900">
                 {member.nome}
-              </option>
-            ))}
-          </Select>
-        </Field>
+              </p>
+              <p className="text-xs text-emerald-700">Usuário conectado</p>
+            </div>
+          </div>
+        </div>
 
-        <Field label="Tipo" htmlFor={`${formId}-type`}>
+        <Field label="Tipo" htmlFor={`${formId}-type`} error={error || undefined}>
           <Select
             id={`${formId}-type`}
             value={values.tipo}

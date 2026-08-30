@@ -4,35 +4,64 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+
+import { useAuth } from "../auth/AuthContext";
 import { createInitialState } from "../data/initialData";
-import {
-  getBrowserStorage,
-  loadAppState,
-  parseAppState,
-  saveAppState,
-  STORAGE_KEY,
-  type StorageLike,
-} from "../data/storage";
+import { getBrowserStorage, loadAppState, type StorageLike } from "../data/storage";
+import { getSupabaseClient } from "../lib/supabase";
+import { executeVerifiedOperation } from "../services/operationService";
 import type {
   AppState,
   CurrentSnapshot,
+  FaceVerificationProof,
+  FaceVerificationRequest,
   Member,
   MemberStats,
   MonthlyStats,
   RankedMember,
   RoomHistoryEntry,
   Update,
-  UpdateChanges,
-  UpdateDraft,
   Warning,
-  WarningChanges,
-  WarningDraft,
 } from "../types";
-import { createId } from "../utils/id";
 import { getMemberStats, selectDerivedState } from "../utils/selectors";
+
+interface MemberRow {
+  id: string;
+  auth_user_id: string | null;
+  nome: string;
+  email: string;
+  foto: string | null;
+  role: "admin" | "member";
+  facial_registered_at: string | null;
+  created_at: string;
+  updated_at: string | null;
+}
+
+interface UpdateRow {
+  id: string;
+  member_id: string;
+  tipo: Update["tipo"];
+  aula: string | null;
+  sala: string | null;
+  local: string | null;
+  descricao: string | null;
+  data_hora: string;
+  created_at: string;
+  updated_at: string | null;
+}
+
+interface WarningRow {
+  id: string;
+  member_id: string;
+  applied_by: string;
+  motivo: string;
+  data_hora: string;
+  created_at: string;
+}
 
 export interface AppStoreContextValue {
   state: AppState;
@@ -45,224 +74,184 @@ export interface AppStoreContextValue {
   roomHistory: RoomHistoryEntry[];
   ranking: RankedMember[];
   monthlyStats: MonthlyStats;
-  addUpdate: (draft: UpdateDraft) => Update;
-  updateUpdate: (id: string, changes: UpdateChanges) => void;
-  editUpdate: (id: string, changes: UpdateChanges) => void;
-  deleteUpdate: (id: string) => void;
-  removeUpdate: (id: string) => void;
-  addWarning: (draft: WarningDraft) => Warning;
-  updateWarning: (id: string, changes: WarningChanges) => void;
-  deleteWarning: (id: string) => void;
-  removeWarning: (id: string) => void;
-  updateMemberPhoto: (memberId: string, photo: string | null) => void;
+  isLoading: boolean;
+  error: string | null;
+  legacyState: AppState;
+  hasLegacyData: boolean;
+  refresh: () => Promise<void>;
+  performVerifiedOperation: (
+    request: FaceVerificationRequest,
+    proof: FaceVerificationProof,
+  ) => Promise<void>;
   getMemberStats: (memberId: string) => MemberStats;
-  clearRecords: () => void;
-  resetData: () => void;
 }
 
 export interface AppStoreProviderProps {
   children: ReactNode;
-  /** Injectable storage keeps the domain layer easy to test. */
+  /** Kept injectable so legacy-import and domain tests can use an isolated store. */
   storage?: StorageLike;
 }
 
 const AppStoreContext = createContext<AppStoreContextValue | null>(null);
 
-function normalizeDateTime(value?: string): string {
-  const date = value ? new Date(value) : new Date();
-  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
+function mapMember(row: MemberRow): Member {
+  return {
+    id: row.id,
+    authUserId: row.auth_user_id,
+    nome: row.nome,
+    email: row.email,
+    foto: row.foto,
+    role: row.role,
+    facialRegistered: Boolean(row.facial_registered_at),
+    facialRegisteredAt: row.facial_registered_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at ?? undefined,
+  };
 }
 
-function requireMember(members: Member[], memberId: string, fieldName: string): void {
-  if (!members.some((member) => member.id === memberId)) {
-    throw new Error(`${fieldName} não corresponde a um membro cadastrado.`);
+function mapUpdate(row: UpdateRow): Update {
+  return {
+    id: row.id,
+    membroId: row.member_id,
+    tipo: row.tipo,
+    aula: row.aula ?? "",
+    sala: row.sala ?? "",
+    local: row.local ?? "",
+    descricao: row.descricao ?? "",
+    dataHora: row.data_hora,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at ?? undefined,
+  };
+}
+
+function mapWarning(row: WarningRow): Warning {
+  return {
+    id: row.id,
+    membroId: row.member_id,
+    aplicadoPor: row.applied_by,
+    motivo: row.motivo,
+    dataHora: row.data_hora,
+    createdAt: row.created_at,
+  };
+}
+
+function loadErrorMessage(message: string): string {
+  if (message.toLocaleLowerCase("pt-BR").includes("jwt")) {
+    return "Sua sessão expirou. Entre novamente para atualizar os dados.";
   }
+  return "Não foi possível carregar os dados compartilhados. Tente novamente.";
 }
 
-export function AppStoreProvider({
-  children,
-  storage,
-}: AppStoreProviderProps) {
-  const activeStorage = useMemo(
-    () => storage ?? getBrowserStorage(),
-    [storage],
-  );
-  const [state, setState] = useState<AppState>(() => loadAppState(activeStorage));
+export function AppStoreProvider({ children, storage }: AppStoreProviderProps) {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const activeStorage = useMemo(() => storage ?? getBrowserStorage(), [storage]);
+  const legacyStateRef = useRef<AppState | null>(null);
+  if (!legacyStateRef.current) {
+    legacyStateRef.current = loadAppState(activeStorage);
+  }
 
-  useEffect(() => {
-    saveAppState(state, activeStorage);
-  }, [activeStorage, state]);
+  const legacyState = legacyStateRef.current;
+  const [state, setState] = useState<AppState>(() => createInitialState());
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (typeof window === "undefined" || storage) {
-      return undefined;
+  const refresh = useCallback(async () => {
+    if (!isAuthenticated) {
+      setState(createInitialState());
+      setIsLoading(false);
+      setError(null);
+      return;
     }
 
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY) {
-        return;
-      }
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setIsLoading(false);
+      setError("O Supabase ainda não foi configurado.");
+      return;
+    }
 
-      try {
-        setState(
-          event.newValue ? parseAppState(event.newValue) : createInitialState(),
-        );
-      } catch {
-        // Ignore malformed writes from another tab and retain the valid session.
-      }
+    setIsLoading(true);
+    const [membersResult, updatesResult, warningsResult] = await Promise.all([
+      supabase
+        .from("members")
+        .select(
+          "id,auth_user_id,nome,email,foto,role,facial_registered_at,created_at,updated_at",
+        )
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("updates")
+        .select(
+          "id,member_id,tipo,aula,sala,local,descricao,data_hora,created_at,updated_at",
+        )
+        .order("data_hora", { ascending: true }),
+      supabase
+        .from("warnings")
+        .select("id,member_id,applied_by,motivo,data_hora,created_at")
+        .order("data_hora", { ascending: true }),
+    ]);
+
+    const firstError =
+      membersResult.error ?? updatesResult.error ?? warningsResult.error;
+    if (firstError) {
+      setError(loadErrorMessage(firstError.message));
+      setIsLoading(false);
+      throw new Error(firstError.message);
+    }
+
+    setState({
+      members: ((membersResult.data ?? []) as MemberRow[]).map(mapMember),
+      updates: ((updatesResult.data ?? []) as UpdateRow[]).map(mapUpdate),
+      warnings: ((warningsResult.data ?? []) as WarningRow[]).map(mapWarning),
+    });
+    setError(null);
+    setIsLoading(false);
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (authLoading) return;
+    void refresh().catch(() => undefined);
+  }, [authLoading, refresh]);
+
+  useEffect(() => {
+    if (!isAuthenticated || storage) return undefined;
+    const supabase = getSupabaseClient();
+    if (!supabase) return undefined;
+
+    const channel = supabase
+      .channel("viu-atualizou-domain")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "updates" },
+        () => void refresh().catch(() => undefined),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "warnings" },
+        () => void refresh().catch(() => undefined),
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "members" },
+        () => void refresh().catch(() => undefined),
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
     };
+  }, [isAuthenticated, refresh, storage]);
 
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, [storage]);
-
-  const addUpdate = useCallback(
-    (draft: UpdateDraft): Update => {
-      requireMember(state.members, draft.membroId, "O responsável");
-      const createdAt = new Date().toISOString();
-      const update: Update = {
-        id: createId("update"),
-        membroId: draft.membroId,
-        tipo: draft.tipo,
-        aula: draft.aula?.trim() ?? "",
-        sala: draft.sala?.trim() ?? "",
-        local: draft.local?.trim() ?? "",
-        descricao: draft.descricao?.trim() ?? "",
-        dataHora: normalizeDateTime(draft.dataHora),
-        createdAt,
-      };
-      setState((current) => ({
-        ...current,
-        updates: [...current.updates, update],
-      }));
-      return update;
+  const performVerifiedOperation = useCallback(
+    async (
+      request: FaceVerificationRequest,
+      proof: FaceVerificationProof,
+    ) => {
+      await executeVerifiedOperation(request, proof);
+      // A successful RPC is authoritative. A temporary refresh failure must not
+      // suggest that the mutation was rolled back when it was already committed.
+      await refresh().catch(() => undefined);
     },
-    [state.members],
-  );
-
-  const updateUpdate = useCallback(
-    (id: string, changes: UpdateChanges) => {
-      if (changes.membroId) {
-        requireMember(state.members, changes.membroId, "O responsável");
-      }
-
-      setState((current) => ({
-        ...current,
-        updates: current.updates.map((update) => {
-          if (update.id !== id) {
-            return update;
-          }
-          return {
-            ...update,
-            ...changes,
-            ...(changes.aula !== undefined ? { aula: changes.aula.trim() } : {}),
-            ...(changes.sala !== undefined ? { sala: changes.sala.trim() } : {}),
-            ...(changes.local !== undefined ? { local: changes.local.trim() } : {}),
-            ...(changes.descricao !== undefined
-              ? { descricao: changes.descricao.trim() }
-              : {}),
-            ...(changes.dataHora !== undefined
-              ? { dataHora: normalizeDateTime(changes.dataHora) }
-              : {}),
-            updatedAt: new Date().toISOString(),
-          };
-        }),
-      }));
-    },
-    [state.members],
-  );
-
-  const deleteUpdate = useCallback((id: string) => {
-    setState((current) => ({
-      ...current,
-      updates: current.updates.filter((update) => update.id !== id),
-    }));
-  }, []);
-
-  const addWarning = useCallback(
-    (draft: WarningDraft): Warning => {
-      requireMember(state.members, draft.membroId, "O membro advertido");
-      requireMember(state.members, draft.aplicadoPor, "Quem aplicou a advertência");
-      const motivo = draft.motivo.trim();
-      if (!motivo) {
-        throw new Error("Informe o motivo da advertência.");
-      }
-
-      const createdAt = new Date().toISOString();
-      const warning: Warning = {
-        id: createId("warning"),
-        membroId: draft.membroId,
-        aplicadoPor: draft.aplicadoPor,
-        motivo,
-        dataHora: normalizeDateTime(draft.dataHora),
-        createdAt,
-      };
-      setState((current) => ({
-        ...current,
-        warnings: [...current.warnings, warning],
-      }));
-      return warning;
-    },
-    [state.members],
-  );
-
-  const updateWarning = useCallback(
-    (id: string, changes: WarningChanges) => {
-      if (changes.membroId) {
-        requireMember(state.members, changes.membroId, "O membro advertido");
-      }
-      if (changes.aplicadoPor) {
-        requireMember(
-          state.members,
-          changes.aplicadoPor,
-          "Quem aplicou a advertência",
-        );
-      }
-      if (changes.motivo !== undefined && !changes.motivo.trim()) {
-        throw new Error("Informe o motivo da advertência.");
-      }
-
-      setState((current) => ({
-        ...current,
-        warnings: current.warnings.map((warning) =>
-          warning.id === id
-            ? {
-                ...warning,
-                ...changes,
-                ...(changes.motivo !== undefined
-                  ? { motivo: changes.motivo.trim() }
-                  : {}),
-                ...(changes.dataHora !== undefined
-                  ? { dataHora: normalizeDateTime(changes.dataHora) }
-                  : {}),
-              }
-            : warning,
-        ),
-      }));
-    },
-    [state.members],
-  );
-
-  const deleteWarning = useCallback((id: string) => {
-    setState((current) => ({
-      ...current,
-      warnings: current.warnings.filter((warning) => warning.id !== id),
-    }));
-  }, []);
-
-  const updateMemberPhoto = useCallback(
-    (memberId: string, photo: string | null) => {
-      requireMember(state.members, memberId, "O perfil");
-      setState((current) => ({
-        ...current,
-        members: current.members.map((member) =>
-          member.id === memberId
-            ? { ...member, foto: photo?.trim() || null }
-            : member,
-        ),
-      }));
-    },
-    [state.members],
+    [refresh],
   );
 
   const memberStats = useCallback(
@@ -270,13 +259,11 @@ export function AppStoreProvider({
     [state.updates, state.warnings],
   );
 
-  const clearRecords = useCallback(() => {
-    setState((current) => ({ ...current, updates: [], warnings: [] }));
-  }, []);
-
-  const resetData = useCallback(() => setState(createInitialState()), []);
-
   const derived = useMemo(() => selectDerivedState(state), [state]);
+  const hasLegacyData =
+    legacyState.updates.length > 0 ||
+    legacyState.warnings.length > 0 ||
+    legacyState.members.some((member) => Boolean(member.foto));
 
   const value = useMemo<AppStoreContextValue>(
     () => ({
@@ -286,33 +273,24 @@ export function AppStoreProvider({
       warnings: state.warnings,
       ...derived,
       currentRoom: derived.currentSnapshot.sala,
-      addUpdate,
-      updateUpdate,
-      editUpdate: updateUpdate,
-      deleteUpdate,
-      removeUpdate: deleteUpdate,
-      addWarning,
-      updateWarning,
-      deleteWarning,
-      removeWarning: deleteWarning,
-      updateMemberPhoto,
+      isLoading,
+      error,
+      legacyState,
+      hasLegacyData,
+      refresh,
+      performVerifiedOperation,
       getMemberStats: memberStats,
-      clearRecords,
-      resetData,
     }),
     [
-      addUpdate,
-      addWarning,
-      clearRecords,
-      deleteUpdate,
-      deleteWarning,
       derived,
+      error,
+      hasLegacyData,
+      isLoading,
+      legacyState,
       memberStats,
-      resetData,
+      performVerifiedOperation,
+      refresh,
       state,
-      updateMemberPhoto,
-      updateUpdate,
-      updateWarning,
     ],
   );
 
