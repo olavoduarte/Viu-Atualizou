@@ -50,7 +50,7 @@ function loadScript(): Promise<void> {
     }
 
     const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js";
+    script.src = "/vendor/face-api.min.js";
     script.async = true;
     script.dataset.faceApi = "true";
     script.onload = () => resolve();
