@@ -2,6 +2,7 @@ import { RadioTower } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+import { UserMenu } from "../auth";
 import { DesktopNav } from "./DesktopNav";
 
 export interface AppHeaderProps {
@@ -22,7 +23,7 @@ export function AppHeader({ actions }: AppHeaderProps) {
           </span>
           <span className="min-w-0">
             <span className="block truncate text-base font-bold text-gray-950">
-              Viu? Atualizou.
+              Viu Atualizou.
             </span>
             <span className="hidden text-[11px] text-gray-500 lg:block">
               100% atualizado igual Bomba Patch.
@@ -32,11 +33,10 @@ export function AppHeader({ actions }: AppHeaderProps) {
 
         <DesktopNav className="ml-auto" />
 
-        {actions && (
-          <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
-            {actions}
-          </div>
-        )}
+        <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
+          {actions}
+          <UserMenu />
+        </div>
       </div>
     </header>
   );

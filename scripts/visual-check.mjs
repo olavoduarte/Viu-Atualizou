@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { chromium } from "playwright-core";
 
-const url = process.env.VISUAL_CHECK_URL ?? "http://127.0.0.1:5173";
+const url = process.env.VISUAL_CHECK_URL ?? "http://localhost:5173";
 const outputDirectory = process.env.VISUAL_OUTPUT ?? ".artifacts";
 const executablePath =
   process.env.CHROME_PATH ??
@@ -15,14 +15,7 @@ const viewports = [
   { name: "tablet", width: 768, height: 1024 },
   { name: "desktop", width: 1440, height: 1000 },
 ];
-const routes = [
-  "/",
-  "/atualizar",
-  "/historico",
-  "/ranking",
-  "/membros",
-  "/membros/olavo-piloto-groto",
-];
+const routes = ["/login", "/"];
 
 await mkdir(outputDirectory, { recursive: true });
 const browser = await chromium.launch({ executablePath, headless: true });
@@ -38,13 +31,12 @@ try {
     for (const route of routes) {
       consoleErrors.length = 0;
       await page.goto(new URL(route, url).href, { waitUntil: "networkidle" });
+      await page.waitForURL(/\/login(?:\?|$)/);
       const metrics = await page.evaluate(() => ({
         viewportWidth: window.innerWidth,
         documentWidth: document.documentElement.scrollWidth,
         bodyWidth: document.body.scrollWidth,
         title: document.title,
-        visibleNavItems: [...document.querySelectorAll('nav[aria-label="Navegação principal"] a')]
-          .filter((item) => item.getClientRects().length > 0).length,
       }));
 
       if (metrics.documentWidth > metrics.viewportWidth || metrics.bodyWidth > metrics.viewportWidth) {
@@ -59,14 +51,17 @@ try {
       if (metrics.title !== "Viu? Atualizou.") {
         throw new Error(`${viewport.name} ${route}: título inesperado: ${metrics.title}`);
       }
-      if (metrics.visibleNavItems !== 5) {
-        throw new Error(`${viewport.name} ${route}: navegação possui ${metrics.visibleNavItems} itens visíveis, esperado 5.`);
+      const email = page.getByLabel("Email");
+      const password = page.locator("#login-password");
+      const submit = page.getByRole("button", { name: "Entrar" });
+      if (!(await email.isVisible()) || !(await password.isVisible()) || !(await submit.isVisible())) {
+        throw new Error(`${viewport.name} ${route}: formulário de login não está completamente visível.`);
       }
       if (consoleErrors.length) {
         throw new Error(`${viewport.name} ${route}: erros no console: ${consoleErrors.join(" | ")}`);
       }
 
-      if (route === "/") {
+      if (route === "/login") {
         await page.screenshot({
           path: join(outputDirectory, `${viewport.name}.png`),
           fullPage: false,

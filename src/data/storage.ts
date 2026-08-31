@@ -10,7 +10,7 @@ import type {
 } from "../types";
 
 export const STORAGE_KEY = "viu-atualizou:app-state";
-export const STORAGE_VERSION = 1;
+export const STORAGE_VERSION = 2;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -65,7 +65,23 @@ function normalizeMember(value: unknown, fallbackDate: string): Member | null {
     id,
     nome,
     foto: nullableString(value.foto ?? value.photo),
+    email: stringValue(value.email) || undefined,
+    authUserId: nullableString(value.authUserId ?? value.auth_user_id),
+    role: value.role === "admin" ? "admin" : "member",
+    facialRegistered:
+      typeof value.facialRegistered === "boolean"
+        ? value.facialRegistered
+        : Boolean(value.facial_registered_at),
+    facialRegisteredAt: value.facialRegisteredAt || value.facial_registered_at
+      ? isoDateValue(
+          value.facialRegisteredAt ?? value.facial_registered_at,
+          fallbackDate,
+        )
+      : null,
     createdAt: isoDateValue(value.createdAt, fallbackDate),
+    updatedAt: value.updatedAt
+      ? isoDateValue(value.updatedAt, fallbackDate)
+      : undefined,
   };
 }
 
@@ -153,7 +169,27 @@ function includeRequiredMembers(members: Member[], fallbackDate: string): Member
       !normalizedNames.has(member.nome.toLocaleLowerCase("pt-BR")),
   );
 
-  return [...members, ...missing];
+  const enriched = members.map((member) => {
+    const required = requiredMembers.find(
+      (candidate) =>
+        candidate.id === member.id ||
+        candidate.nome.toLocaleLowerCase("pt-BR") ===
+          member.nome.toLocaleLowerCase("pt-BR"),
+    );
+
+    return required
+      ? {
+          ...required,
+          ...member,
+          email: member.email || required.email,
+          role: member.role ?? required.role,
+          facialRegistered: member.facialRegistered ?? false,
+          facialRegisteredAt: member.facialRegisteredAt ?? null,
+        }
+      : member;
+  });
+
+  return [...enriched, ...missing];
 }
 
 function extractData(parsed: unknown): unknown {

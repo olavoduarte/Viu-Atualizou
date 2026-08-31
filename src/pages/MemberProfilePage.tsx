@@ -10,11 +10,19 @@ import {
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { useAuth } from "../auth/AuthContext";
 import { UpdateItem, WarningItem } from "../components/features";
 import { WarningForm } from "../components/forms/WarningForm";
 import { PageHeader } from "../components/layout";
 import { Avatar, Badge, Button, Card, CardContent, ConfirmDialog, EmptyState, Modal, cn, useToast } from "../components/ui";
+import { FaceVerificationCancelledError, useFaceVerification } from "../facial";
 import { useAppStore } from "../hooks/useAppStore";
+import {
+  addWarningRequest,
+  deleteUpdateRequest,
+  deleteWarningRequest,
+  updateMemberPhotoRequest,
+} from "../services/operationService";
 import type { Update, Warning } from "../types";
 import { formatDateTime, formatRelativeTime, prepareProfilePhoto, sortUpdatesNewest } from "../utils";
 
@@ -27,11 +35,10 @@ export function MemberProfilePage() {
     updates,
     warnings,
     getMemberStats,
-    updateMemberPhoto,
-    addWarning,
-    deleteWarning,
-    deleteUpdate,
+    performVerifiedOperation,
   } = useAppStore();
+  const { member: actor, refreshUser } = useAuth();
+  const { requireFaceVerification } = useFaceVerification();
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<ProfileTab>("updates");
@@ -75,9 +82,13 @@ export function MemberProfilePage() {
     setUploading(true);
     try {
       const photo = await prepareProfilePhoto(file);
-      updateMemberPhoto(member.id, photo);
+      const request = updateMemberPhotoRequest(photo);
+      const proof = await requireFaceVerification(request);
+      await performVerifiedOperation(request, proof);
+      await refreshUser();
       toast.success("Foto de perfil atualizada.");
     } catch (error) {
+      if (error instanceof FaceVerificationCancelledError) return;
       toast.error("Não foi possível usar esta foto.", error instanceof Error ? error.message : undefined);
     } finally {
       setUploading(false);
@@ -109,20 +120,30 @@ export function MemberProfilePage() {
                 <Badge tone={stats.totalAdvertencias ? "warning" : "neutral"}><ShieldAlert className="mr-1 size-3.5" />{stats.totalAdvertencias} {stats.totalAdvertencias === 1 ? "advertência" : "advertências"}</Badge>
               </div>
             </div>
+            {actor?.id === member.id && (
             <div className="flex flex-wrap justify-center gap-2 sm:justify-end">
               <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" onChange={handlePhoto} />
               <Button variant="secondary" loading={uploading} leadingIcon={<Camera className="size-4" />} onClick={() => fileInputRef.current?.click()}>
                 {member.foto ? "Trocar foto" : "Adicionar foto"}
               </Button>
               {member.foto && (
-                <Button variant="ghost" leadingIcon={<ImageOff className="size-4" />} onClick={() => {
-                  updateMemberPhoto(member.id, null);
-                  toast.success("Foto removida.");
+                <Button variant="ghost" leadingIcon={<ImageOff className="size-4" />} onClick={async () => {
+                  const request = updateMemberPhotoRequest(null);
+                  try {
+                    const proof = await requireFaceVerification(request);
+                    await performVerifiedOperation(request, proof);
+                    await refreshUser();
+                    toast.success("Foto removida.");
+                  } catch (operationError) {
+                    if (operationError instanceof FaceVerificationCancelledError) return;
+                    toast.error("Não foi possível remover a foto.", operationError instanceof Error ? operationError.message : undefined);
+                  }
                 }}>
                   Remover
                 </Button>
               )}
             </div>
+            )}
           </div>
 
           <div className="grid divide-y divide-gray-100 border-t border-gray-100 pt-1 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
@@ -188,13 +209,21 @@ export function MemberProfilePage() {
       <Modal open={warningModalOpen} onOpenChange={setWarningModalOpen} title="Adicionar advertência" description={`Advertência para ${member.nome}.`} size="lg">
         <WarningForm
           members={members}
+          actor={actor!}
           memberId={member.id}
           onCancel={() => setWarningModalOpen(false)}
-          onSubmit={(warning) => {
-            addWarning(warning);
-            setWarningModalOpen(false);
-            setTab("warnings");
-            toast.success("Advertência adicionada.");
+          onSubmit={async (warning) => {
+            const request = addWarningRequest(warning);
+            try {
+              const proof = await requireFaceVerification(request);
+              await performVerifiedOperation(request, proof);
+              setWarningModalOpen(false);
+              setTab("warnings");
+              toast.success("Advertência adicionada.");
+            } catch (operationError) {
+              if (operationError instanceof FaceVerificationCancelledError) return;
+              throw operationError;
+            }
           }}
         />
       </Modal>
@@ -205,11 +234,18 @@ export function MemberProfilePage() {
         title="Remover advertência"
         description="Deseja realmente remover esta advertência? O total do membro será recalculado automaticamente."
         confirmLabel="Remover advertência"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deletingWarning) return;
-          deleteWarning(deletingWarning.id);
-          setDeletingWarning(null);
-          toast.success("Advertência removida.");
+          const request = deleteWarningRequest(deletingWarning.id);
+          try {
+            const proof = await requireFaceVerification(request);
+            await performVerifiedOperation(request, proof);
+            setDeletingWarning(null);
+            toast.success("Advertência removida.");
+          } catch (operationError) {
+            if (operationError instanceof FaceVerificationCancelledError) return;
+            toast.error("Não foi possível remover a advertência.", operationError instanceof Error ? operationError.message : undefined);
+          }
         }}
       />
 
@@ -219,11 +255,18 @@ export function MemberProfilePage() {
         title="Remover atualização"
         description="Deseja realmente remover esta atualização? Um ponto de ATT será removido deste membro."
         confirmLabel="Remover atualização"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deletingUpdate) return;
-          deleteUpdate(deletingUpdate.id);
-          setDeletingUpdate(null);
-          toast.success("Atualização removida.");
+          const request = deleteUpdateRequest(deletingUpdate.id);
+          try {
+            const proof = await requireFaceVerification(request);
+            await performVerifiedOperation(request, proof);
+            setDeletingUpdate(null);
+            toast.success("Atualização removida.");
+          } catch (operationError) {
+            if (operationError instanceof FaceVerificationCancelledError) return;
+            toast.error("Não foi possível remover a atualização.", operationError instanceof Error ? operationError.message : undefined);
+          }
         }}
       />
     </div>

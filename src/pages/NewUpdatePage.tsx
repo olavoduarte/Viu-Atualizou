@@ -1,14 +1,19 @@
 import { BookOpen, Clock3, MapPin, Radio, School } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
+import { useAuth } from "../auth/AuthContext";
 import { UpdateForm } from "../components/forms/UpdateForm";
 import { PageHeader } from "../components/layout";
 import { Avatar, Badge, Card, CardContent, CardHeader, CardTitle, useToast } from "../components/ui";
+import { FaceVerificationCancelledError, useFaceVerification } from "../facial";
 import { useAppStore } from "../hooks/useAppStore";
+import { createUpdateRequest } from "../services/operationService";
 import { formatRelativeTime } from "../utils";
 
 export function NewUpdatePage() {
-  const { members, currentSnapshot, addUpdate } = useAppStore();
+  const { members, currentSnapshot, performVerifiedOperation } = useAppStore();
+  const { member } = useAuth();
+  const { requireFaceVerification } = useFaceVerification();
   const navigate = useNavigate();
   const toast = useToast();
   const currentMember = members.find((member) => member.id === currentSnapshot.update?.membroId);
@@ -26,15 +31,24 @@ export function NewUpdatePage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <UpdateForm
-              members={members}
-              onCancel={() => navigate(-1)}
-              onSubmit={(values) => {
-                addUpdate(values);
-                toast.success("Atualização registrada com sucesso.");
-                navigate("/");
-              }}
-            />
+            {member && (
+              <UpdateForm
+                member={member}
+                onCancel={() => navigate(-1)}
+                onSubmit={async (values) => {
+                  const request = createUpdateRequest(values);
+                  try {
+                    const proof = await requireFaceVerification(request);
+                    await performVerifiedOperation(request, proof);
+                    toast.success("Atualização publicada com sucesso.");
+                    navigate("/");
+                  } catch (operationError) {
+                    if (operationError instanceof FaceVerificationCancelledError) return;
+                    throw operationError;
+                  }
+                }}
+              />
+            )}
           </CardContent>
         </Card>
 

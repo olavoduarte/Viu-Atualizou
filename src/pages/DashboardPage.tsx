@@ -13,11 +13,14 @@ import {
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { CurrentStatusCard, QuickActions, RankingCard, UpdateItem, type QuickAction } from "../components/features";
+import { useAuth } from "../auth/AuthContext";
+import { CurrentStatusCard, LegacyMigrationCard, QuickActions, RankingCard, UpdateItem, type QuickAction } from "../components/features";
 import { UpdateForm } from "../components/forms/UpdateForm";
 import { PageHeader } from "../components/layout";
 import { Badge, Button, Card, CardContent, EmptyState, Modal, useToast } from "../components/ui";
+import { FaceVerificationCancelledError, useFaceVerification } from "../facial";
 import { useAppStore } from "../hooks/useAppStore";
+import { createUpdateRequest } from "../services/operationService";
 import type { UpdateDraft } from "../types";
 import { copyToClipboard, formatDateTime, formatRankingForClipboard, formatStatusForClipboard, sortUpdatesNewest } from "../utils";
 
@@ -29,8 +32,10 @@ export function DashboardPage() {
     roomHistory,
     ranking,
     monthlyStats,
-    addUpdate,
+    performVerifiedOperation,
   } = useAppStore();
+  const { member } = useAuth();
+  const { requireFaceVerification } = useFaceVerification();
   const toast = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [preset, setPreset] = useState<Partial<UpdateDraft>>({});
@@ -74,6 +79,30 @@ export function DashboardPage() {
           </Button>
         }
       />
+
+      {member && !member.facialRegistered && (
+        <Card className="border-amber-200 bg-amber-50/60">
+          <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+              <ShieldAlert className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-bold text-gray-950">Configure sua facial</h2>
+              <p className="mt-1 text-sm leading-6 text-gray-600">
+                Você pode consultar o sistema, mas precisa cadastrar sua facial antes de alterar informações.
+              </p>
+            </div>
+            <Link
+              to="/minha-facial"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700"
+            >
+              Cadastrar facial
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
+      <LegacyMigrationCard />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.75fr)]">
         <CurrentStatusCard
@@ -148,12 +177,12 @@ export function DashboardPage() {
           <div className="p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase text-gray-400"><CalendarDays className="size-4" />{monthlyStats.label}</div>
             <p className="mt-2 text-2xl font-bold text-gray-950">{monthlyStats.totalAtualizacoes}</p>
-            <p className="text-sm text-gray-500">atualizações no mês</p>
+            <p className="text-sm text-gray-500">Atualizações no mês</p>
           </div>
           <div className="p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase text-gray-400"><Sparkles className="size-4" />Mais atualizou</div>
             <p className="mt-2 truncate text-base font-bold text-gray-950">{monthlyStats.membroQueMaisAtualizou?.member.nome ?? "Ninguém ainda"}</p>
-            <p className="text-sm text-gray-500">{monthlyStats.membroQueMaisAtualizou?.totalAtualizacoes ?? 0} ATT neste mês</p>
+            <p className="text-sm text-gray-500">{monthlyStats.membroQueMaisAtualizou?.totalAtualizacoes ?? 0} Atualizações neste mês</p>
           </div>
           <div className="p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase text-gray-400"><ShieldAlert className="size-4" />Advertências</div>
@@ -167,7 +196,7 @@ export function DashboardPage() {
           <div className="p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase text-gray-400"><Crown className="size-4" />Líder geral</div>
             <p className="mt-2 truncate text-base font-bold text-gray-950">{ranking[0]?.totalAtualizacoes ? ranking[0].nome : "Ninguém ainda"}</p>
-            <p className="text-sm text-gray-500">{ranking[0]?.totalAtualizacoes ?? 0} ATT no total</p>
+            <p className="text-sm text-gray-500">{ranking[0]?.totalAtualizacoes ?? 0} Atualizações no total</p>
           </div>
         </div>
       </section>
@@ -176,7 +205,7 @@ export function DashboardPage() {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="score-title" className="text-lg font-bold text-gray-950">Placar do grupo</h2>
-            <p className="mt-0.5 text-sm text-gray-500">Mais ATT primeiro. Menos advertências desempata.</p>
+            <p className="mt-0.5 text-sm text-gray-500">Mais atualizações primeiro. Menos advertências desempata.</p>
           </div>
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" leadingIcon={<Copy className="size-4" />} onClick={handleCopyRanking}>Copiar</Button>
@@ -218,18 +247,27 @@ export function DashboardPage() {
         description={compactForm ? "Status rápido do grupo." : "O que está acontecendo agora?"}
         size="lg"
       >
-        <UpdateForm
-          key={`${modalTitle}-${modalOpen}`}
-          members={members}
-          initialValues={preset}
-          compact={compactForm}
-          onCancel={() => setModalOpen(false)}
-          onSubmit={(values) => {
-            addUpdate(values);
-            setModalOpen(false);
-            toast.success("Atualização registrada com sucesso.");
-          }}
-        />
+        {member && (
+          <UpdateForm
+            key={`${modalTitle}-${modalOpen}`}
+            member={member}
+            initialValues={preset}
+            compact={compactForm}
+            onCancel={() => setModalOpen(false)}
+            onSubmit={async (values) => {
+              const request = createUpdateRequest(values);
+              try {
+                const proof = await requireFaceVerification(request);
+                await performVerifiedOperation(request, proof);
+                setModalOpen(false);
+                toast.success("Atualização publicada com sucesso.");
+              } catch (operationError) {
+                if (operationError instanceof FaceVerificationCancelledError) return;
+                throw operationError;
+              }
+            }}
+          />
+        )}
       </Modal>
     </div>
   );

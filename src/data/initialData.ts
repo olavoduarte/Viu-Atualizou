@@ -14,6 +14,13 @@ const INITIAL_MEMBER_IDS = [
   "vinicim-minoria",
 ] as const;
 
+const INITIAL_MEMBER_EMAILS = [
+  "olavo@viuliberou.com.br",
+  "enzo@viuliberou.com.br",
+  "julliano@viuliberou.com.br",
+  "vinicim@viuliberou.com.br",
+] as const;
+
 export function createInitialMembers(
   createdAt = new Date().toISOString(),
 ): Member[] {
@@ -21,6 +28,10 @@ export function createInitialMembers(
     id: INITIAL_MEMBER_IDS[index],
     nome,
     foto: null,
+    email: INITIAL_MEMBER_EMAILS[index],
+    role: index === 0 ? "admin" : "member",
+    facialRegistered: false,
+    facialRegisteredAt: null,
     createdAt,
   }));
 }
