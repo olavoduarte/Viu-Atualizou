@@ -48,7 +48,7 @@ try {
           `${viewport.name} ${route}: overflow horizontal (${metrics.documentWidth}px em viewport de ${metrics.viewportWidth}px).`,
         );
       }
-      if (metrics.title !== "Viu? Atualizou.") {
+      if (metrics.title !== "Viu Atualizou") {
         throw new Error(`${viewport.name} ${route}: título inesperado: ${metrics.title}`);
       }
       const email = page.getByLabel("Email");

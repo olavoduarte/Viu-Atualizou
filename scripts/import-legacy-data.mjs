@@ -26,7 +26,7 @@ try {
 }
 
 if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-  throw new Error("O backup precisa ser um objeto JSON do Viu? Atualizou.");
+  throw new Error("O backup precisa ser um objeto JSON do Viu Atualizou.");
 }
 
 const idempotencyKey = createHash("sha256")

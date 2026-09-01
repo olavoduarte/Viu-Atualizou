@@ -16,14 +16,14 @@ export function AppHeader({ actions }: AppHeaderProps) {
         <Link
           to="/"
           className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-          aria-label="Viu? Atualizou. Ir para o início"
+          aria-label="Viu Atualizou. Ir para o início"
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-sm">
             <RadioTower className="size-5" aria-hidden="true" />
           </span>
           <span className="min-w-0">
             <span className="block truncate text-base font-bold text-gray-950">
-              Viu Atualizou.
+              Viu Atualizou
             </span>
             <span className="hidden text-[11px] text-gray-500 lg:block">
               100% atualizado igual Bomba Patch.

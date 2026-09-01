@@ -30,7 +30,7 @@ describe("clipboard text formatters", () => {
       ),
     ).toBe(
       [
-        "📢 Viu? Atualizou.",
+        "📢 Viu Atualizou",
         "",
         "📚 Aula: Eliandro",
         "🚪 Sala: Lab 32",
@@ -45,7 +45,7 @@ describe("clipboard text formatters", () => {
   it("formats the empty status explicitly", () => {
     expect(
       formatStatusForClipboard({ update: null, aula: "", sala: "", local: "" }),
-    ).toBe("📢 Viu? Atualizou.\n\nNenhuma atualização registrada.");
+    ).toBe("📢 Viu Atualizou\n\nNenhuma atualização registrada.");
   });
 
   it("formats singular and plural warnings in the ranking", () => {

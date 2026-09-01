@@ -106,7 +106,7 @@ async function fetchMember(client: SupabaseClient, user: User): Promise<AuthMemb
   }
   if (!data) {
     throw new Error(
-      "Esta conta ainda não está vinculada a um membro do Viu? Atualizou.",
+      "Esta conta ainda não está vinculada a um membro do Viu Atualizou.",
     );
   }
 

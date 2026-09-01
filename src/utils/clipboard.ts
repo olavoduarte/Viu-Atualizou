@@ -7,10 +7,10 @@ export function formatStatusForClipboard(
 ): string {
   const { update } = snapshot;
   if (!update) {
-    return "📢 Viu? Atualizou.\n\nNenhuma atualização registrada.";
+    return "📢 Viu Atualizou\n\nNenhuma atualização registrada.";
   }
 
-  const lines = ["📢 Viu? Atualizou.", ""];
+  const lines = ["📢 Viu Atualizou", ""];
   if (snapshot.aula) lines.push(`📚 Aula: ${snapshot.aula}`);
   if (snapshot.sala) lines.push(`🚪 Sala: ${snapshot.sala}`);
   if (snapshot.local) lines.push(`📍 ${snapshot.local}`);

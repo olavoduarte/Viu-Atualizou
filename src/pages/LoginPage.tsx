@@ -100,7 +100,7 @@ export function LoginPage() {
             <RadioTower className="size-7" aria-hidden="true" />
           </span>
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-gray-950">
-            Viu Atualizou.
+            Viu Atualizou
           </h1>
           <p className="mt-1 text-sm text-gray-500">
             100% atualizado igual Bomba Patch.

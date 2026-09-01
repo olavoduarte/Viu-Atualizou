@@ -1,4 +1,4 @@
-# Viu? Atualizou.
+# Viu Atualizou
 
 Painel mobile-first do grupo para atualizacoes, sala, ranking, historico e advertencias. Cada integrante entra com sua propria conta e confirma a identidade facial antes de qualquer operacao que altere dados.
 

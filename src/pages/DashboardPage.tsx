@@ -182,7 +182,9 @@ export function DashboardPage() {
           <div className="p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase text-gray-400"><Sparkles className="size-4" />Mais atualizou</div>
             <p className="mt-2 truncate text-base font-bold text-gray-950">{monthlyStats.membroQueMaisAtualizou?.member.nome ?? "Ninguém ainda"}</p>
-            <p className="text-sm text-gray-500">{monthlyStats.membroQueMaisAtualizou?.totalAtualizacoes ?? 0} Atualizações neste mês</p>
+            <p className="text-sm text-gray-500">
+              {monthlyStats.membroQueMaisAtualizou?.totalAtualizacoes ?? 0} {monthlyStats.membroQueMaisAtualizou?.totalAtualizacoes === 1 ? "atualização" : "atualizações"} neste mês
+            </p>
           </div>
           <div className="p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase text-gray-400"><ShieldAlert className="size-4" />Advertências</div>
@@ -196,7 +198,9 @@ export function DashboardPage() {
           <div className="p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase text-gray-400"><Crown className="size-4" />Líder geral</div>
             <p className="mt-2 truncate text-base font-bold text-gray-950">{ranking[0]?.totalAtualizacoes ? ranking[0].nome : "Ninguém ainda"}</p>
-            <p className="text-sm text-gray-500">{ranking[0]?.totalAtualizacoes ?? 0} Atualizações no total</p>
+            <p className="text-sm text-gray-500">
+              {ranking[0]?.totalAtualizacoes ?? 0} {ranking[0]?.totalAtualizacoes === 1 ? "atualização" : "atualizações"} no total
+            </p>
           </div>
         </div>
       </section>
