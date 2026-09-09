@@ -11,6 +11,7 @@ export interface AuthMember {
   facialRegisteredAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
+  themePreference: "light" | "dark";
 }
 
 export interface AuthContextValue {
@@ -28,4 +29,5 @@ export interface AuthContextValue {
   updateMemberName: (name: string) => Promise<void>;
   updateEmail: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
+  updateThemePreference: (theme: "light" | "dark") => Promise<void>;
 }

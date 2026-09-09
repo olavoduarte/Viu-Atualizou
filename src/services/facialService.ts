@@ -13,6 +13,7 @@ export type FacialErrorCode =
   | "NO_FACE"
   | "MULTIPLE_FACES"
   | "FACE_MISMATCH"
+  | "FACE_NOT_RECOGNIZED"
   | "FACE_ALREADY_REGISTERED"
   | "CAMERA_ERROR"
   | "PROVIDER_UNAVAILABLE"
@@ -155,4 +156,15 @@ export async function verifyFace(
   }
 
   return { token: data.token, expiresAt: data.expiresAt };
+}
+
+export async function faceLogin(descriptor: FaceDescriptor): Promise<void> {
+  const supabase = configuredClient();
+  const { data, error } = await supabase.functions.invoke("face-login", { body: { descriptor } });
+  if (error) throw await functionError(error);
+  if (!data || typeof data.tokenHash !== "string") {
+    throw new FacialServiceError("UNKNOWN", "A autenticação facial não retornou uma sessão válida.");
+  }
+  const { error: otpError } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: data.tokenHash });
+  if (otpError) throw await functionError(otpError, "Não foi possível criar sua sessão facial.");
 }

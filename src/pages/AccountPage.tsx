@@ -24,6 +24,7 @@ import {
   useToast,
 } from "../components/ui";
 import { formatDateTime } from "../utils";
+import { useTheme, type ThemePreference } from "../theme/ThemeProvider";
 
 export function AccountPage() {
   const {
@@ -36,6 +37,7 @@ export function AccountPage() {
     signOut,
   } = useAuth();
   const toast = useToast();
+  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const [name, setName] = useState(member?.nome ?? "");
   const [email, setEmail] = useState(user?.email ?? member?.email ?? "");
@@ -47,6 +49,7 @@ export function AccountPage() {
   const [savingEmail, setSavingEmail] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [savingTheme, setSavingTheme] = useState(false);
 
   useEffect(() => setName(member?.nome ?? ""), [member?.nome]);
   useEffect(
@@ -133,6 +136,13 @@ export function AccountPage() {
     }
   };
 
+  const saveTheme = async (nextTheme: ThemePreference) => {
+    setSavingTheme(true);
+    try { await setTheme(nextTheme); toast.success("Tema atualizado."); }
+    catch (error) { toast.error("Não foi possível salvar o tema.", error instanceof Error ? error.message : undefined); }
+    finally { setSavingTheme(false); }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -179,6 +189,21 @@ export function AccountPage() {
       </Card>
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle>Tema da interface</CardTitle></CardHeader>
+          <CardContent>
+            <p className="mb-4 text-sm leading-6 text-gray-500">Escolha a aparência usada neste sistema.</p>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tema">
+              {(["light", "dark"] as ThemePreference[]).map((option) => (
+                <button key={option} type="button" role="radio" aria-checked={theme === option}
+                  disabled={savingTheme} onClick={() => void saveTheme(option)}
+                  className={`rounded-lg border px-4 py-3 text-sm font-semibold transition ${theme === option ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}>
+                  {option === "light" ? "Claro" : "Escuro"}
+                </button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

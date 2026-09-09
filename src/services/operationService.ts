@@ -86,6 +86,19 @@ export function updateMemberPhotoRequest(
   return { action: "UPDATE_MEMBER_PHOTO", payload: { foto } };
 }
 
+export async function executeAdminPhotoOperation(
+  memberId: string,
+  foto: string | null,
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error("O Supabase não está configurado.");
+  const { error } = await supabase.rpc("admin_update_member_photo", {
+    p_target_member_id: memberId,
+    p_foto: foto,
+  });
+  if (error) throw new Error(friendlyOperationError(error.message));
+}
+
 function friendlyOperationError(message: string): string {
   const normalized = message.toLocaleLowerCase("pt-BR");
 

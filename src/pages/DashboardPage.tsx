@@ -20,9 +20,10 @@ import { PageHeader } from "../components/layout";
 import { Badge, Button, Card, CardContent, EmptyState, Modal, useToast } from "../components/ui";
 import { FaceVerificationCancelledError, useFaceVerification } from "../facial";
 import { useAppStore } from "../hooks/useAppStore";
+import { useNow } from "../hooks/useNow";
 import { createUpdateRequest } from "../services/operationService";
 import type { UpdateDraft } from "../types";
-import { copyToClipboard, formatDateTime, formatRankingForClipboard, formatStatusForClipboard, sortUpdatesNewest } from "../utils";
+import { copyToClipboard, formatDateTime, formatRankingForClipboard, formatStatusForClipboard, sortUpdatesNewest, toLocalDateKey } from "../utils";
 
 export function DashboardPage() {
   const {
@@ -41,6 +42,10 @@ export function DashboardPage() {
   const [preset, setPreset] = useState<Partial<UpdateDraft>>({});
   const [modalTitle, setModalTitle] = useState("Nova atualização");
   const [compactForm, setCompactForm] = useState(false);
+  const now = useNow(60_000);
+  const todayKey = toLocalDateKey(now);
+  const todayRoomHistory = roomHistory.filter((entry) => toLocalDateKey(entry.dataHora) === todayKey);
+  const todayRoom = todayRoomHistory[0] ?? null;
 
   const currentMember = members.find((member) => member.id === currentSnapshot.update?.membroId);
   const recentUpdates = sortUpdatesNewest(updates).slice(0, 3);
@@ -131,10 +136,10 @@ export function DashboardPage() {
           </div>
           <CardContent>
             <p className="break-words text-3xl font-extrabold uppercase text-gray-950">
-              {currentSnapshot.sala || "Sem sala"}
+              {todayRoom?.sala || "Sem sala atual"}
             </p>
             <p className="mt-1 text-sm text-gray-500">
-              {roomHistory[0] ? `Informada em ${formatDateTime(roomHistory[0].dataHora)}` : "Nenhuma sala registrada ainda."}
+              {todayRoom ? `Informada hoje em ${formatDateTime(todayRoom.dataHora)}` : "Sem atualização recente de sala hoje."}
             </p>
 
             <div className="mt-6 border-t border-gray-100 pt-4">
@@ -142,9 +147,9 @@ export function DashboardPage() {
                 <p className="text-xs font-bold uppercase text-gray-400">Salas recentes</p>
                 <History className="size-4 text-gray-400" aria-hidden="true" />
               </div>
-              {roomHistory.length ? (
+              {todayRoomHistory.length ? (
                 <div className="space-y-3">
-                  {roomHistory.slice(0, 3).map((entry, index) => (
+                  {todayRoomHistory.slice(0, 3).map((entry, index) => (
                     <div key={entry.updateId} className="flex items-center justify-between gap-3 text-sm">
                       <span className="flex min-w-0 items-center gap-2 font-semibold text-gray-800">
                         <MapPinned className="size-4 shrink-0 text-gray-400" />
@@ -155,7 +160,7 @@ export function DashboardPage() {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-gray-500">Nenhuma sala anterior.</p>
+                <p className="text-sm text-gray-500">Sem sala recente e sem atualização de sala hoje.</p>
               )}
             </div>
           </CardContent>

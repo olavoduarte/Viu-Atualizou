@@ -39,6 +39,7 @@ interface MemberRow {
   facial_registered_at: string | null;
   created_at: string;
   updated_at: string | null;
+  theme_preference?: "light" | "dark";
 }
 
 interface UpdateRow {
@@ -175,7 +176,7 @@ export function AppStoreProvider({ children, storage }: AppStoreProviderProps) {
       supabase
         .from("members")
         .select(
-          "id,auth_user_id,nome,email,foto,role,facial_registered_at,created_at,updated_at",
+          "id,auth_user_id,nome,email,foto,role,facial_registered_at,theme_preference,created_at,updated_at",
         )
         .order("created_at", { ascending: true }),
       supabase

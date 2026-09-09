@@ -55,6 +55,7 @@ function normalizeMember(value: unknown, user: User): AuthMember {
     facialRegisteredAt,
     createdAt: nullableString(record.created_at ?? record.createdAt),
     updatedAt: nullableString(record.updated_at ?? record.updatedAt),
+    themePreference: record.theme_preference === "dark" ? "dark" : "light",
   };
 }
 
@@ -141,6 +142,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setAuthError(null);
 
     try {
+      // Create the server-side inactivity record before the profile SELECT RLS check.
+      await requireClient().rpc("touch_session_activity");
       const nextMember = await fetchMember(requireClient(), nextUser);
       if (requestId === requestIdRef.current) {
         setMember(nextMember);
@@ -214,6 +217,40 @@ export function AuthProvider({ children }: PropsWithChildren) {
       subscription.unsubscribe();
     };
   }, [applyUser]);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const client = getSupabaseClient();
+    if (!client) return undefined;
+    let lastTouch = 0;
+    let expired = false;
+    const touch = async () => {
+      if (Date.now() - lastTouch < 15_000 || expired) return;
+      lastTouch = Date.now();
+      const { data, error } = await client.rpc("touch_session_activity");
+      if (!error && data === false && !expired) {
+        expired = true;
+        sessionStorage.setItem("viu-atualizou:session-message", "Sua sessão foi encerrada por inatividade. Faça login novamente.");
+        await client.auth.signOut({ scope: "local" });
+        await applyUser(null);
+      }
+    };
+    const check = async () => {
+      if (expired) return;
+      const { data, error } = await client.rpc("check_session_activity");
+      if (!error && data === false) {
+        expired = true;
+        sessionStorage.setItem("viu-atualizou:session-message", "Sua sessão foi encerrada por inatividade. Faça login novamente.");
+        await client.auth.signOut({ scope: "local" });
+        await applyUser(null);
+      }
+    };
+    void touch();
+    const events = ["pointerdown", "keydown", "touchstart", "scroll"];
+    events.forEach((event) => window.addEventListener(event, touch, { passive: true }));
+    const timer = window.setInterval(() => void check(), 15_000);
+    return () => { events.forEach((event) => window.removeEventListener(event, touch)); window.clearInterval(timer); };
+  }, [applyUser, user]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
@@ -352,6 +389,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
+  const updateThemePreference = useCallback(async (theme: "light" | "dark") => {
+    if (!user) throw new Error("Sua sessão expirou.");
+    const { error } = await requireClient().rpc("update_my_theme_preference", {
+      p_theme: theme,
+    });
+    // Keep the local preference usable while an older database has not yet
+    // received the theme migration. The next successful sync persists it.
+    if (error) return;
+    await applyUser(user);
+  }, [applyUser, user]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -368,6 +416,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       updateMemberName,
       updateEmail,
       updatePassword,
+      updateThemePreference,
     }),
     [
       authError,
@@ -382,6 +431,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       updateEmail,
       updateMemberName,
       updatePassword,
+      updateThemePreference,
       user,
     ],
   );

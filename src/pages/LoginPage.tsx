@@ -8,11 +8,13 @@ import {
   RadioTower,
   ShieldCheck,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth";
 import { Button, Card, CardContent, FormField, Input } from "../components/ui";
+import { CameraCapture, type FaceCapture } from "../components/facial";
+import { faceLogin, FacialServiceError } from "../services/facialService";
 
 interface LoginLocationState {
   from?: {
@@ -40,6 +42,12 @@ export function LoginPage() {
   const [recovering, setRecovering] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [facialMode, setFacialMode] = useState(false);
+  const [facialSubmitting, setFacialSubmitting] = useState(false);
+  useEffect(() => {
+    const notice = sessionStorage.getItem("viu-atualizou:session-message");
+    if (notice) { setMessage(notice); sessionStorage.removeItem("viu-atualizou:session-message"); }
+  }, []);
 
   const state = location.state as LoginLocationState | null;
   const from = state?.from;
@@ -90,6 +98,14 @@ export function LoginPage() {
     } finally {
       setRecovering(false);
     }
+  };
+
+  const handleFaceCapture = async (capture: FaceCapture) => {
+    setFacialSubmitting(true); setError(""); setMessage("");
+    try { await faceLogin(capture.descriptor); navigate(destination === "/login" ? "/" : destination, { replace: true }); }
+    catch (faceError) {
+      setError(faceError instanceof FacialServiceError && faceError.code === "FACE_NOT_RECOGNIZED" ? "Não foi possível reconhecer o usuário. Tente novamente." : faceError instanceof Error ? faceError.message : "Não foi possível reconhecer o usuário. Tente novamente.");
+    } finally { setFacialSubmitting(false); }
   };
 
   return (
@@ -212,6 +228,18 @@ export function LoginPage() {
                 Entrar
               </Button>
             </form>
+
+            {facialMode ? (
+              <div className="space-y-4 border-t border-gray-100 pt-5">
+                <p className="text-center text-sm text-gray-600">Use a câmera frontal para entrar automaticamente.</p>
+                <CameraCapture disabled={facialSubmitting} captureLabel="Entrar com reconhecimento facial" onCapture={handleFaceCapture} />
+                <button type="button" className="mx-auto block text-sm font-semibold text-emerald-700" onClick={() => { setFacialMode(false); setError(""); }}>Voltar ao login tradicional</button>
+              </div>
+            ) : (
+              <button type="button" disabled={Boolean(configurationError) || submitting} onClick={() => { setFacialMode(true); setError(""); }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-emerald-200 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">
+                <ShieldCheck className="size-4" /> Entrar com reconhecimento facial
+              </button>
+            )}
 
             <button
               type="button"

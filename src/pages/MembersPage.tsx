@@ -1,5 +1,5 @@
-import { ArrowRight, ShieldAlert, Sparkles, UserRound, Users } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, ImagePlus, ShieldAlert, Sparkles, UserRound, Users } from "lucide-react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
@@ -8,7 +8,7 @@ import { PageHeader } from "../components/layout";
 import { Avatar, Badge, Button, Card, CardContent, Modal, useToast } from "../components/ui";
 import { FaceVerificationCancelledError, useFaceVerification } from "../facial";
 import { useAppStore } from "../hooks/useAppStore";
-import { addWarningRequest } from "../services/operationService";
+import { addWarningRequest, executeAdminPhotoOperation } from "../services/operationService";
 import type { Member } from "../types";
 import { formatRelativeTime } from "../utils";
 
@@ -18,6 +18,24 @@ export function MembersPage() {
   const { requireFaceVerification } = useFaceVerification();
   const toast = useToast();
   const [warningTarget, setWarningTarget] = useState<Member | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photoTarget, setPhotoTarget] = useState<Member | null>(null);
+  const [savingPhoto, setSavingPhoto] = useState(false);
+
+  const changePhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    const target = photoTarget;
+    event.target.value = "";
+    if (!file || !target) return;
+    if (!file.type.startsWith("image/") || file.size > 1_800_000) { toast.error("Foto inválida", "Use uma imagem de até 1,8 MB."); return; }
+    const foto = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error("Falha ao ler a foto.")); reader.readAsDataURL(file); });
+    setSavingPhoto(true);
+    try {
+      await executeAdminPhotoOperation(target.id, foto);
+      toast.success("Foto atualizada.");
+    } catch (error) { toast.error("Não foi possível atualizar a foto.", error instanceof Error ? error.message : undefined); }
+    finally { setSavingPhoto(false); setPhotoTarget(null); }
+  };
 
   return (
     <div className="space-y-6">
@@ -51,6 +69,9 @@ export function MembersPage() {
                   </div>
                 </div>
                 <div className="mt-5 flex flex-col gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
+                  {actor?.role === "admin" && <Button size="sm" variant="ghost" leadingIcon={<ImagePlus className="size-4" />} disabled={savingPhoto} onClick={() => { setPhotoTarget(member); setTimeout(() => photoInput.current?.click(), 0); }}>
+                    Foto
+                  </Button>}
                   <Button size="sm" variant="ghost" leadingIcon={<ShieldAlert className="size-4" />} onClick={() => setWarningTarget(member)}>
                     Advertir
                   </Button>
@@ -63,6 +84,8 @@ export function MembersPage() {
           );
         })}
       </div>
+
+      <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => void changePhoto(event)} />
 
       <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
         <Users className="size-5 shrink-0 text-emerald-600" aria-hidden="true" />

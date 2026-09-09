@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  CheckCircle2,
   KeyRound,
   LockKeyhole,
   ScanFace,
@@ -90,11 +91,22 @@ export function FacialPage() {
         description="Confirme sua identidade antes de alterações importantes."
       />
 
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-700 via-emerald-600 to-emerald-800 p-6 text-white shadow-lg sm:p-8">
+        <div className="relative z-10 max-w-2xl">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/20">
+            <CheckCircle2 className="size-4" /> Proteção de identidade
+          </div>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Sua facial, suas confirmações.</h2>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-emerald-50 sm:text-base">Use o reconhecimento facial para confirmar atualizações e advertências com rapidez e segurança.</p>
+        </div>
+        <ScanFace className="absolute -bottom-8 -right-3 size-44 text-white/10 sm:right-8" aria-hidden="true" />
+      </div>
+
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="overflow-hidden shadow-soft">
           <CardContent className="space-y-6">
-            <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
-              <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+            <div className="flex flex-col items-center gap-4 rounded-xl border border-gray-100 bg-gray-50/70 p-4 text-center sm:flex-row sm:text-left">
+              <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 ring-8 ring-emerald-50/60">
                 <ScanFace className="size-8" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
@@ -109,7 +121,7 @@ export function FacialPage() {
               </div>
             </div>
 
-            <div className="rounded-lg border border-gray-100 bg-gray-50 p-4">
+            <div className="rounded-xl border border-gray-100 bg-gray-50 p-5">
               <h2 className="font-bold text-gray-950">
                 {member.facialRegistered
                   ? "Sua identidade está protegida"
@@ -140,7 +152,7 @@ export function FacialPage() {
         </Card>
 
         <Card>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-5">
             <div className="flex items-center gap-2 font-bold text-gray-950">
               <LockKeyhole className="size-5 text-emerald-700" />
               Privacidade e segurança
@@ -151,6 +163,10 @@ export function FacialPage() {
               <li>• Uma confirmação vale para uma única operação e expira rapidamente.</li>
               <li>• Foto de perfil e cadastro facial são dados diferentes.</li>
             </ul>
+            <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 text-sm leading-6 text-gray-600">
+              <p className="font-semibold text-gray-800">Como funciona?</p>
+              <p className="mt-1">A câmera analisa apenas o rosto capturado e o compara com o cadastro protegido.</p>
+            </div>
             <p className="border-t border-gray-100 pt-4 text-center text-[11px] font-medium text-gray-400">
               Reconhecimento facial powered by Viu Liberou
             </p>
