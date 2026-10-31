@@ -270,6 +270,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
 
       try {
+        const { error: sessionError } = await client.rpc("start_session_activity");
+        if (sessionError) {
+          throw new Error("Não foi possível iniciar sua sessão. Tente novamente.");
+        }
         await applyUser(data.user);
       } catch (memberError) {
         await client.auth.signOut({ scope: "local" });
