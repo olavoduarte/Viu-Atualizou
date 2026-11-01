@@ -159,7 +159,7 @@ export function CameraCapture({
 
   return (
     <div className="space-y-4">
-      <div className="relative mx-auto aspect-[3/4] w-full max-w-sm overflow-hidden rounded-2xl bg-gray-950 shadow-inner">
+      <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-3xl bg-gray-950 shadow-inner ring-1 ring-black/10">
         <video
           ref={videoRef}
           autoPlay
@@ -169,12 +169,12 @@ export function CameraCapture({
           className="h-full w-full scale-x-[-1] object-cover"
         />
 
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_42%_35%_at_50%_43%,transparent_97%,rgb(3_7_18/0.58)_100%)]">
-          <div className="h-[58%] w-[67%] rounded-[50%] border-2 border-white/90 shadow-[0_0_0_999px_rgb(3_7_18/0.15)]" />
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[radial-gradient(circle_at_50%_44%,transparent_0,transparent_33%,rgb(3_7_18/0.62)_34%,rgb(3_7_18/0.62)_100%)]">
+          <div className="mt-[-12%] aspect-square h-[53%] w-auto rounded-full border-2 border-white/95 shadow-[0_0_0_1px_rgb(255_255_255/0.18),0_0_24px_rgb(255_255_255/0.12)] sm:border-[3px]" />
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-4 text-center">
-          <span className="rounded-full bg-gray-950/65 px-3 py-1.5 text-xs font-medium text-white backdrop-blur">
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 px-4 text-center sm:bottom-5">
+          <span className="inline-flex rounded-full bg-gray-950/70 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur sm:text-sm">
             {starting ? "Inicializando câmera..." : "Posicione seu rosto"}
           </span>
         </div>
