@@ -93,6 +93,29 @@ supabase functions deploy face-verify
 supabase functions deploy legacy-import
 ```
 
+## Coca da Vez
+
+A rota `/coca` mantém uma fila global de pagamentos no Supabase, compartilhada
+entre os membros. Ela inclui o responsável atual, próximo da fila, agenda,
+histórico e reorganização dos participantes. Pagamentos, alterações de ordem,
+participantes e agenda passam pelo mesmo `FaceVerificationContext` e pelo RPC
+`execute_coca_verified_operation`; a animação facial sozinha nunca autoriza uma
+alteração.
+
+Depois de atualizar o código, aplique as migrations e publique as Edge Functions
+já existentes normalmente:
+
+```powershell
+supabase link --project-ref SEU_PROJECT_REF
+supabase db push
+supabase functions deploy face-login --no-verify-jwt
+supabase functions deploy face-register
+supabase functions deploy face-verify
+```
+
+A consulta da página usa `get_coca_dashboard`. As previsões futuras são
+calculadas a partir da ordem vigente sem reescrever o histórico de pagamentos.
+
 Para usar pelo celular, acesse por HTTPS ou por um host considerado seguro pelo navegador; sem isso, alguns navegadores bloqueiam a camera.
 
 ## Como cadastrar e recadastrar a facial

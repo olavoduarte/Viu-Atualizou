@@ -93,7 +93,13 @@ export type SensitiveAction =
   | "DELETE_UPDATE"
   | "ADD_WARNING"
   | "DELETE_WARNING"
-  | "UPDATE_MEMBER_PHOTO";
+  | "UPDATE_MEMBER_PHOTO"
+  | "COCA_REGISTER_PAYMENT"
+  | "COCA_REORDER"
+  | "COCA_ADD_PARTICIPANT"
+  | "COCA_REMOVE_PARTICIPANT"
+  | "COCA_SCHEDULE_CREATE"
+  | "COCA_SCHEDULE_DELETE";
 
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue =

@@ -86,6 +86,37 @@ export function updateMemberPhotoRequest(
   return { action: "UPDATE_MEMBER_PHOTO", payload: { foto } };
 }
 
+export function cocaPaymentRequest(
+  memberId: string,
+  paidAt: string,
+  note: string,
+  allowOutOfTurn = false,
+): FaceVerificationRequest {
+  return {
+    action: "COCA_REGISTER_PAYMENT",
+    payload: { memberId, paidAt: normalizeDateTime(paidAt), note: text(note), allowOutOfTurn },
+  };
+}
+
+export function cocaReorderRequest(orderedMemberIds: string[]): FaceVerificationRequest {
+  return { action: "COCA_REORDER", payload: { orderedMemberIds } };
+}
+
+export function cocaParticipantRequest(
+  action: "COCA_ADD_PARTICIPANT" | "COCA_REMOVE_PARTICIPANT",
+  memberId: string,
+): FaceVerificationRequest {
+  return { action, payload: { memberId } };
+}
+
+export function cocaScheduleCreateRequest(scheduledFor: string, note: string): FaceVerificationRequest {
+  return { action: "COCA_SCHEDULE_CREATE", payload: { scheduledFor, note: text(note) } };
+}
+
+export function cocaScheduleDeleteRequest(id: string): FaceVerificationRequest {
+  return { action: "COCA_SCHEDULE_DELETE", payload: { id } };
+}
+
 export async function executeAdminPhotoOperation(
   memberId: string,
   foto: string | null,

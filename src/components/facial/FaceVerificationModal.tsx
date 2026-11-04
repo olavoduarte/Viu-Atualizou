@@ -19,6 +19,12 @@ const actionDescriptions: Record<FaceVerificationRequest["action"], string> = {
   ADD_WARNING: "aplicar esta advertência",
   DELETE_WARNING: "remover esta advertência",
   UPDATE_MEMBER_PHOTO: "alterar sua foto de perfil",
+  COCA_REGISTER_PAYMENT: "registrar este pagamento da Coca",
+  COCA_REORDER: "alterar a ordem da Coca da Vez",
+  COCA_ADD_PARTICIPANT: "adicionar este participante à Coca da Vez",
+  COCA_REMOVE_PARTICIPANT: "remover este participante da Coca da Vez",
+  COCA_SCHEDULE_CREATE: "programar esta visita da Coca",
+  COCA_SCHEDULE_DELETE: "remover esta data da agenda da Coca",
 };
 
 export interface FaceVerificationModalProps {

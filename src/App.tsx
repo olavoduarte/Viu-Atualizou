@@ -13,6 +13,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { NewUpdatePage } from "./pages/NewUpdatePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { RankingPage } from "./pages/RankingPage";
+import { CocaPage } from "./pages/CocaPage";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="ranking" element={<RankingPage />} />
             <Route path="membros" element={<MembersPage />} />
             <Route path="membros/:memberId" element={<MemberProfilePage />} />
+            <Route path="coca" element={<CocaPage />} />
             <Route path="minha-conta" element={<AccountPage />} />
             <Route path="minha-facial" element={<FacialPage />} />
             <Route path="*" element={<NotFoundPage />} />

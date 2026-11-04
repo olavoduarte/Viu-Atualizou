@@ -20,7 +20,7 @@ export function MobileBottomNav({
         className,
       )}
     >
-      <div className="mx-auto grid h-16 max-w-lg grid-cols-5 px-1">
+      <div className="mx-auto grid h-16 max-w-lg grid-cols-6 px-1">
         {items.map((item) => {
           const Icon = item.icon;
 

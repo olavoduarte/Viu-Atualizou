@@ -4,6 +4,7 @@ import {
   PlusCircle,
   Trophy,
   Users,
+  CupSoda,
   type LucideIcon,
 } from "lucide-react";
 
@@ -20,4 +21,5 @@ export const navigationItems: NavigationItem[] = [
   { label: "Histórico", to: "/historico", icon: History },
   { label: "Ranking", to: "/ranking", icon: Trophy },
   { label: "Membros", to: "/membros", icon: Users },
+  { label: "Coca da Vez", to: "/coca", icon: CupSoda },
 ];

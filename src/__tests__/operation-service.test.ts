@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   addWarningRequest,
+  cocaParticipantRequest,
+  cocaPaymentRequest,
+  cocaReorderRequest,
+  cocaScheduleCreateRequest,
+  cocaScheduleDeleteRequest,
   createUpdateRequest,
   deleteUpdateRequest,
   deleteWarningRequest,
@@ -130,6 +135,38 @@ describe("verified operation request builders", () => {
     expect(updateMemberPhotoRequest(null)).toEqual({
       action: "UPDATE_MEMBER_PHOTO",
       payload: { foto: null },
+    });
+  });
+
+  it("builds Coca da Vez requests without trusting a client-side actor", () => {
+    expect(cocaPaymentRequest("member-1", "2026-11-04T19:00:00-03:00", "  Sem observação  ")).toEqual({
+      action: "COCA_REGISTER_PAYMENT",
+      payload: {
+        memberId: "member-1",
+        paidAt: "2026-11-04T22:00:00.000Z",
+        note: "Sem observação",
+        allowOutOfTurn: false,
+      },
+    });
+    expect(cocaReorderRequest(["member-2", "member-1"])).toEqual({
+      action: "COCA_REORDER",
+      payload: { orderedMemberIds: ["member-2", "member-1"] },
+    });
+    expect(cocaParticipantRequest("COCA_ADD_PARTICIPANT", "member-3")).toEqual({
+      action: "COCA_ADD_PARTICIPANT",
+      payload: { memberId: "member-3" },
+    });
+    expect(cocaParticipantRequest("COCA_REMOVE_PARTICIPANT", "member-3")).toEqual({
+      action: "COCA_REMOVE_PARTICIPANT",
+      payload: { memberId: "member-3" },
+    });
+    expect(cocaScheduleCreateRequest("2026-11-11", "Visita da turma")).toEqual({
+      action: "COCA_SCHEDULE_CREATE",
+      payload: { scheduledFor: "2026-11-11", note: "Visita da turma" },
+    });
+    expect(cocaScheduleDeleteRequest("schedule-1")).toEqual({
+      action: "COCA_SCHEDULE_DELETE",
+      payload: { id: "schedule-1" },
     });
   });
 });

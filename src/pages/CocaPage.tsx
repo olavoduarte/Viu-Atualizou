@@ -1,0 +1,214 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  GripVertical,
+  History,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+
+import { useFaceVerification } from "../facial/FaceVerificationContext";
+import { Avatar, Badge, Button, Card, CardContent, EmptyState, Modal, useToast } from "../components/ui";
+import { PageHeader } from "../components/layout";
+import { useAppStore } from "../hooks/useAppStore";
+import {
+  cocaParticipantRequest,
+  cocaPaymentRequest,
+  cocaReorderRequest,
+  cocaScheduleCreateRequest,
+  cocaScheduleDeleteRequest,
+} from "../services/operationService";
+import { executeCocaOperation, getCocaDashboard, type CocaDashboard, type CocaScheduleItem } from "../services/cocaService";
+import type { FaceVerificationRequest } from "../types";
+
+function localDateTimeValue(date = new Date()): string {
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function dateKey(value: string): string {
+  return value.slice(0, 10);
+}
+
+function formatDate(value: string): string {
+  const localDate = value.length === 10 ? `${value}T12:00:00` : value;
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(new Date(localDate));
+}
+
+function formatDateTime(value: string): string {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
+}
+
+export function CocaPage() {
+  const { members } = useAppStore();
+  const { requireFaceVerification } = useFaceVerification();
+  const toast = useToast();
+  const [dashboard, setDashboard] = useState<CocaDashboard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [month, setMonth] = useState(() => new Date());
+  const [selectedDate, setSelectedDate] = useState("");
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [participantOpen, setParticipantOpen] = useState(false);
+  const [paymentDate, setPaymentDate] = useState(localDateTimeValue());
+  const [paymentNote, setPaymentNote] = useState("");
+  const [payerId, setPayerId] = useState("");
+  const [scheduleDate, setScheduleDate] = useState("");
+  const [scheduleNote, setScheduleNote] = useState("");
+  const [participantId, setParticipantId] = useState("");
+  const [orderDraft, setOrderDraft] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  const refresh = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const next = await getCocaDashboard();
+      setDashboard(next);
+      setOrderDraft(next.order.map((item) => item.memberId));
+    } catch (refreshError) {
+      setError(refreshError instanceof Error ? refreshError.message : "Não foi possível carregar a Coca da Vez.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void refresh(); }, []);
+
+  const runProtected = async (request: FaceVerificationRequest, success: string) => {
+    setSaving(true);
+    try {
+      const proof = await requireFaceVerification(request);
+      await executeCocaOperation(request, proof);
+      await refresh();
+      toast.success("Coca da Vez atualizada", success);
+    } catch (operationError) {
+      if (operationError instanceof Error && operationError.message !== "A confirmação facial foi cancelada.") {
+        toast.error("Alteração não realizada", operationError.message);
+      }
+      throw operationError;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const monthData = useMemo(() => {
+    const year = month.getFullYear();
+    const monthIndex = month.getMonth();
+    const firstDay = new Date(year, monthIndex, 1);
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const cells: Array<number | null> = Array.from({ length: firstDay.getDay() }, () => null);
+    for (let day = 1; day <= daysInMonth; day += 1) cells.push(day);
+    while (cells.length % 7 !== 0) cells.push(null);
+    return { year, monthIndex, cells };
+  }, [month]);
+
+  const scheduleByDate = useMemo(() => {
+    const map = new Map<string, CocaScheduleItem>();
+    dashboard?.schedule.forEach((item) => map.set(item.scheduledFor, item));
+    return map;
+  }, [dashboard?.schedule]);
+
+  const selectedSchedule = selectedDate ? scheduleByDate.get(selectedDate) : undefined;
+  const currentMonthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(month);
+  const today = dashboard?.today ?? dateKey(new Date().toISOString());
+  const participantOptions = members.filter((member) => !dashboard?.order.some((item) => item.memberId === member.id));
+  const draftChanged = dashboard ? orderDraft.join(",") !== dashboard.order.map((item) => item.memberId).join(",") : false;
+
+  const moveOrder = (index: number, direction: -1 | 1) => {
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= orderDraft.length) return;
+    setOrderDraft((current) => {
+      const next = [...current];
+      [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+      return next;
+    });
+  };
+
+  const submitPayment = async () => {
+    if (!dashboard) return;
+    const selectedPayer = payerId || dashboard.current.memberId;
+    const outOfTurn = selectedPayer !== dashboard.current.memberId;
+    await runProtected(cocaPaymentRequest(selectedPayer, paymentDate, paymentNote, outOfTurn), "Pagamento registrado e a vez avançou.");
+    setPaymentOpen(false);
+    setPaymentNote("");
+    setPaymentDate(localDateTimeValue());
+    setPayerId("");
+  };
+
+  const submitSchedule = async () => {
+    if (!scheduleDate) return;
+    const request = cocaScheduleCreateRequest(scheduleDate, scheduleNote);
+    await runProtected(request, "Visita adicionada à agenda.");
+    setScheduleOpen(false);
+    setScheduleDate("");
+    setScheduleNote("");
+  };
+
+  const saveOrder = async () => {
+    const request = cocaReorderRequest(orderDraft);
+    await runProtected(request, "A ordem do rodízio foi atualizada.");
+  };
+
+  if (loading && !dashboard) {
+    return <div className="flex min-h-72 items-center justify-center text-sm text-gray-500"><RefreshCw className="mr-2 size-4 animate-spin" /> Carregando a Coca da Vez...</div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Coca da Vez" description="O rodízio oficial da salgadaria." actions={<Button variant="secondary" leadingIcon={<RefreshCw className="size-4" />} onClick={() => void refresh()}>Atualizar</Button>} />
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+      {dashboard && (
+        <>
+          <section className="grid gap-4 lg:grid-cols-[1.35fr_1fr_1fr]">
+            <Card className="overflow-hidden border-emerald-200 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-950 text-white shadow-lg">
+              <CardContent className="space-y-5 p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-200/75">Quem paga agora</p><h2 className="mt-2 text-2xl font-bold">{dashboard.current.name}</h2><p className="mt-1 text-sm text-emerald-100/70">Responsável pela próxima Coca</p></div><Avatar name={dashboard.current.name} src={dashboard.current.photo} size="lg" className="bg-white/15 text-white ring-white/20" /><Badge className="absolute hidden">Sua vez</Badge></div>
+                <Button fullWidth className="bg-emerald-400 text-emerald-950 hover:bg-emerald-300" leadingIcon={<ClipboardCheck className="size-5" />} onClick={() => { setPayerId(dashboard.current.memberId); setPaymentOpen(true); }}>Registrar pagamento</Button>
+              </CardContent>
+            </Card>
+            <Card><CardContent className="p-5"><p className="text-xs font-bold uppercase tracking-wide text-gray-400">Último pagamento</p>{dashboard.payments[0] ? <div className="mt-4 flex items-center gap-3"><Avatar name={dashboard.payments[0].memberName} src={dashboard.payments[0].memberPhoto} /><div><p className="font-bold text-gray-950">{dashboard.payments[0].memberName}</p><p className="mt-1 text-sm text-gray-500">{formatDate(dashboard.payments[0].paidAt)}</p></div></div> : <p className="mt-4 text-sm text-gray-500">Nenhum pagamento registrado ainda.</p>}</CardContent></Card>
+            <Card><CardContent className="p-5"><p className="text-xs font-bold uppercase tracking-wide text-gray-400">Próximo da fila</p><div className="mt-4 flex items-center gap-3"><Avatar name={dashboard.next.name} src={dashboard.next.photo} /><div><p className="font-bold text-gray-950">{dashboard.next.name}</p><p className="mt-1 text-sm text-gray-500">Depois de {dashboard.current.name}</p></div></div></CardContent></Card>
+          </section>
+
+          <Card>
+            <CardContent className="space-y-5 p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-gray-950">Agenda da Coca</h2><p className="mt-1 text-sm text-gray-500">Programe apenas os dias em que o grupo pretende ir à salgadaria.</p></div><Button size="sm" leadingIcon={<Plus className="size-4" />} onClick={() => setScheduleOpen(true)}>Programar visita</Button></div>
+              <div className="flex items-center justify-between"><Button variant="ghost" size="sm" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Mês anterior"><ChevronLeft className="size-5" /></Button><h3 className="text-base font-bold capitalize text-gray-950">{currentMonthLabel}</h3><Button variant="ghost" size="sm" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Próximo mês"><ChevronRight className="size-5" /></Button></div>
+              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wide text-gray-400 sm:gap-2">{["D", "S", "T", "Q", "Q", "S", "S"].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}{monthData.cells.map((day, index) => { const date = day ? `${monthData.year}-${String(monthData.monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : `empty-${index}`; const item = day ? scheduleByDate.get(date) : undefined; return <button type="button" key={date} disabled={!day} onClick={() => day && setSelectedDate(date)} className={`relative min-h-12 rounded-lg p-2 text-sm transition sm:min-h-14 ${!day ? "bg-transparent" : date === today ? "bg-emerald-50 font-bold text-emerald-800 ring-1 ring-emerald-300" : "bg-gray-50 text-gray-700 hover:bg-emerald-50"} ${selectedDate === date ? "ring-2 ring-emerald-500" : ""}`}>{day}{item && <span className={`absolute bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full ${item.past ? "bg-gray-400" : "bg-emerald-500"}`} />}</button>; })}</div>
+              <div className="flex flex-wrap gap-4 text-xs text-gray-500"><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-500" /> Visita prevista</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-gray-400" /> Data passada</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-300 ring-2 ring-emerald-100" /> Hoje</span></div>
+              {selectedSchedule && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4"><div className="flex items-center gap-3"><Avatar name={selectedSchedule.memberName} src={selectedSchedule.memberPhoto} size="sm" /><div><p className="text-sm font-bold text-gray-950">{formatDate(selectedSchedule.scheduledFor)} · {selectedSchedule.memberName}</p><p className="text-xs text-gray-500">{selectedSchedule.note || "Pagamento previsto para esta visita."}</p></div></div><Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" leadingIcon={<Trash2 className="size-4" />} onClick={() => { const request = cocaScheduleDeleteRequest(selectedSchedule.id); void runProtected(request, "Data removida da agenda.").then(() => setSelectedDate("")).catch(() => undefined); }}>Remover</Button></div>}
+            </CardContent>
+          </Card>
+
+          <div className="grid items-start gap-6 lg:grid-cols-[1.1fr_.9fr]">
+            <Card><CardContent className="space-y-4 p-4 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-gray-950">Ordem do rodízio</h2><p className="mt-1 text-sm text-gray-500">A ordem é global e compartilhada entre todos.</p></div><div className="flex gap-2"><Button size="sm" variant="secondary" leadingIcon={<Users className="size-4" />} onClick={() => setParticipantOpen(true)}>Participantes</Button>{draftChanged && <Button size="sm" leadingIcon={<Save className="size-4" />} onClick={() => void saveOrder().catch(() => undefined)}>Salvar ordem</Button>}</div></div>{orderDraft.map((memberId, index) => { const item = dashboard.order.find((candidate) => candidate.memberId === memberId); if (!item) return null; return <div key={memberId} className={`flex items-center gap-3 rounded-xl border p-3 ${item.isCurrent ? "border-emerald-200 bg-emerald-50/60" : "border-gray-100 bg-white"}`}><GripVertical className="size-4 text-gray-300" /><span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600">{index + 1}</span><Avatar name={item.name} src={item.photo} size="sm" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-gray-950">{item.name}</p>{item.isCurrent && <p className="text-xs text-emerald-700">Paga agora</p>}</div><div className="flex gap-1"><Button variant="ghost" size="sm" onClick={() => moveOrder(index, -1)} disabled={index === 0} aria-label={`Mover ${item.name} para cima`}><ArrowLeft className="size-4" /></Button><Button variant="ghost" size="sm" onClick={() => moveOrder(index, 1)} disabled={index === orderDraft.length - 1} aria-label={`Mover ${item.name} para baixo`}><ArrowRight className="size-4" /></Button></div></div>; })}</CardContent></Card>
+            <Card><CardContent className="space-y-4 p-4 sm:p-6"><div><h2 className="font-bold text-gray-950">Histórico da Coca</h2><p className="mt-1 text-sm text-gray-500">Registros mais recentes primeiro.</p></div>{dashboard.payments.length === 0 ? <EmptyState icon={History} title="Nenhum pagamento ainda" description="O primeiro registro aparecerá aqui." /> : <div className="space-y-3">{dashboard.payments.slice(0, 8).map((payment) => <div key={payment.id} className="flex items-start gap-3 border-b border-gray-100 pb-3 last:border-0"><Avatar name={payment.memberName} src={payment.memberPhoto} size="sm" /><div className="min-w-0 flex-1"><p className="text-sm font-bold text-gray-950">{payment.memberName}</p><p className="text-xs text-gray-500">{formatDateTime(payment.paidAt)} · lançado por {payment.recordedByName}</p>{payment.note && <p className="mt-1 text-xs text-gray-600">{payment.note}</p>}</div><Check className="size-4 shrink-0 text-emerald-600" /></div>)}</div>}</CardContent></Card>
+          </div>
+        </>
+      )}
+
+      <Modal open={paymentOpen} onOpenChange={setPaymentOpen} title="Registrar pagamento" description={`A vez atual é de ${dashboard?.current.name ?? ""}. A confirmação facial será exigida antes de salvar.`}>
+        <div className="space-y-4"><label className="block text-sm font-semibold text-gray-700">Quem pagou<select value={payerId || dashboard?.current.memberId} onChange={(event) => setPayerId(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm">{dashboard?.order.map((item) => <option key={item.memberId} value={item.memberId}>{item.name}{item.memberId === dashboard.current.memberId ? " · vez atual" : ""}</option>)}</select></label>{payerId !== dashboard?.current.memberId && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">Este lançamento é fora da vez atual e avançará o rodízio a partir de quem efetivamente pagou.</p>}<label className="block text-sm font-semibold text-gray-700">Data e horário<input type="datetime-local" value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm" /></label><label className="block text-sm font-semibold text-gray-700">Observação <span className="font-normal text-gray-400">(opcional)</span><textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} maxLength={1000} rows={3} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm" placeholder="Ex.: Coca paga na visita de hoje" /></label><div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="secondary" onClick={() => setPaymentOpen(false)}>Cancelar</Button><Button loading={saving} leadingIcon={<ClipboardCheck className="size-4" />} onClick={() => void submitPayment().catch(() => undefined)}>Confirmar com facial</Button></div></div>
+      </Modal>
+
+      <Modal open={scheduleOpen} onOpenChange={setScheduleOpen} title="Programar visita" description="A data futura será associada à sequência atual da fila.">
+        <div className="space-y-4"><label className="block text-sm font-semibold text-gray-700">Data<input type="date" value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm" /></label><label className="block text-sm font-semibold text-gray-700">Observação <span className="font-normal text-gray-400">(opcional)</span><textarea value={scheduleNote} onChange={(event) => setScheduleNote(event.target.value)} maxLength={1000} rows={3} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm" /></label><div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="secondary" onClick={() => setScheduleOpen(false)}>Cancelar</Button><Button loading={saving} disabled={!scheduleDate} leadingIcon={<CalendarDays className="size-4" />} onClick={() => void submitSchedule().catch(() => undefined)}>Confirmar com facial</Button></div></div>
+      </Modal>
+
+      <Modal open={participantOpen} onOpenChange={setParticipantOpen} title="Participantes da Coca" description="Adicionar ou remover alguém altera a fila global e exige confirmação facial.">
+        <div className="space-y-4">{participantOptions.length > 0 ? <div className="flex gap-2"><select value={participantId} onChange={(event) => setParticipantId(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2.5 text-sm"><option value="">Escolha um membro...</option>{participantOptions.map((member) => <option key={member.id} value={member.id}>{member.nome}</option>)}</select><Button disabled={!participantId} loading={saving} onClick={() => { if (!participantId) return; const request = cocaParticipantRequest("COCA_ADD_PARTICIPANT", participantId); void runProtected(request, "Participante adicionado à fila.").then(() => setParticipantId("")).catch(() => undefined); }}>Adicionar</Button></div> : <p className="text-sm text-gray-500">Todos os membros ativos já participam.</p>}<div className="divide-y divide-gray-100 rounded-xl border border-gray-100">{dashboard?.order.map((item) => <div key={item.memberId} className="flex items-center gap-3 p-3"><Avatar name={item.name} src={item.photo} size="sm" /><span className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-800">{item.name}</span><Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" disabled={(dashboard?.order.length ?? 0) <= 1} leadingIcon={<Trash2 className="size-4" />} onClick={() => { const request = cocaParticipantRequest("COCA_REMOVE_PARTICIPANT", item.memberId); void runProtected(request, "Participante removido da fila.").catch(() => undefined); }}>Remover</Button></div>)}</div></div>
+      </Modal>
+    </div>
+  );
+}

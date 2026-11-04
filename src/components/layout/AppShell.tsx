@@ -28,7 +28,7 @@ export function AppShell({
         {children ?? <Outlet />}
       </main>
       <footer className="border-t border-gray-200 bg-white px-4 py-6 text-center text-xs text-gray-500 sm:px-6 lg:px-8">
-        2026 © Viu Atualizou - 1.0.0 - Uma solução da Viu Liberações & Faciamento | Todos os direitos reservados
+        2026 © Viu Atualizou - 0.6.7.6.9 - Uma solução da Viu Liberações & Faciamento | Todos os direitos reservados
       </footer>
       <MobileBottomNav />
     </div>
