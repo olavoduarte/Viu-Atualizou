@@ -57,12 +57,18 @@ export async function executeCocaOperation(
   proof: FaceVerificationProof,
 ): Promise<void> {
   const idempotencyKey = crypto.randomUUID();
-  const { error } = await client().rpc("execute_coca_verified_operation", {
+  const supabase = client();
+  const parameters = {
     p_action: request.action,
     p_payload: request.payload,
     p_verification_token: proof.token,
     p_idempotency_key: idempotencyKey,
-  });
+  };
+  let result = await supabase.rpc("execute_coca_verified_operation", parameters);
+  if (result.error && /fetch|network|timeout|connection/i.test(result.error.message)) {
+    result = await supabase.rpc("execute_coca_verified_operation", parameters);
+  }
+  const { error } = result;
   if (error) {
     const message = error.message.toLocaleLowerCase("pt-BR");
     if (message.includes("out_of_turn")) {
@@ -74,6 +80,12 @@ export async function executeCocaOperation(
     if (message.includes("duplicate") || message.includes("already_exists")) {
       throw new Error("Essa alteração já foi registrada.");
     }
-    throw new Error("A alteração da Coca não foi concluída. Nenhuma mudança foi salva.");
+    if (message.includes("reorder_must_include_all_members_once")) {
+      throw new Error("A lista de participantes mudou. Atualize a tela e tente salvar novamente.");
+    }
+    if (message.includes("not_authenticated") || message.includes("jwt")) {
+      throw new Error("Sua sessão expirou. Entre novamente para salvar a ordem.");
+    }
+    throw new Error(`A alteração da Coca não foi salva: ${error.message}`);
   }
 }
