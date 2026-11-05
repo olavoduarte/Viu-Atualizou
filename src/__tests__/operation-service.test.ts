@@ -5,6 +5,7 @@ import {
   cocaParticipantRequest,
   cocaPaymentRequest,
   cocaReorderRequest,
+  cocaSetCurrentRequest,
   cocaScheduleCreateRequest,
   cocaScheduleDeleteRequest,
   createUpdateRequest,
@@ -152,6 +153,10 @@ describe("verified operation request builders", () => {
       action: "COCA_REORDER",
       payload: { orderedMemberIds: ["member-2", "member-1"] },
     });
+    expect(cocaSetCurrentRequest("member-3", ["member-1", "member-2", "member-3"])).toEqual({
+      action: "COCA_REORDER",
+      payload: { orderedMemberIds: ["member-3", "member-1", "member-2"] },
+    });
     expect(cocaParticipantRequest("COCA_ADD_PARTICIPANT", "member-3")).toEqual({
       action: "COCA_ADD_PARTICIPANT",
       payload: { memberId: "member-3" },
@@ -163,6 +168,10 @@ describe("verified operation request builders", () => {
     expect(cocaScheduleCreateRequest("2026-11-11", "Visita da turma")).toEqual({
       action: "COCA_SCHEDULE_CREATE",
       payload: { scheduledFor: "2026-11-11", note: "Visita da turma" },
+    });
+    expect(cocaScheduleCreateRequest(["2026-11-11", "2026-11-18"], "Duas visitas")).toEqual({
+      action: "COCA_SCHEDULE_CREATE",
+      payload: { scheduledFor: ["2026-11-11", "2026-11-18"], note: "Duas visitas" },
     });
     expect(cocaScheduleDeleteRequest("schedule-1")).toEqual({
       action: "COCA_SCHEDULE_DELETE",

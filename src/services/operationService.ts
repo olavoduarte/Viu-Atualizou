@@ -102,6 +102,13 @@ export function cocaReorderRequest(orderedMemberIds: string[]): FaceVerification
   return { action: "COCA_REORDER", payload: { orderedMemberIds } };
 }
 
+export function cocaSetCurrentRequest(
+  memberId: string,
+  orderedMemberIds: string[],
+): FaceVerificationRequest {
+  return cocaReorderRequest([memberId, ...orderedMemberIds.filter((id) => id !== memberId)]);
+}
+
 export function cocaParticipantRequest(
   action: "COCA_ADD_PARTICIPANT" | "COCA_REMOVE_PARTICIPANT",
   memberId: string,
@@ -109,7 +116,11 @@ export function cocaParticipantRequest(
   return { action, payload: { memberId } };
 }
 
-export function cocaScheduleCreateRequest(scheduledFor: string, note: string): FaceVerificationRequest {
+export function cocaScheduleCreateRequest(scheduledFor: string | string[], note: string): FaceVerificationRequest {
+  return { action: "COCA_SCHEDULE_CREATE", payload: { scheduledFor, note: text(note) } };
+}
+
+export function cocaScheduleBatchRequest(scheduledFor: string[], note: string): FaceVerificationRequest {
   return { action: "COCA_SCHEDULE_CREATE", payload: { scheduledFor, note: text(note) } };
 }
 

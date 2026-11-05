@@ -24,6 +24,7 @@ import {
   cocaParticipantRequest,
   cocaPaymentRequest,
   cocaReorderRequest,
+  cocaSetCurrentRequest,
   cocaScheduleCreateRequest,
   cocaScheduleDeleteRequest,
 } from "../services/operationService";
@@ -59,11 +60,13 @@ export function CocaPage() {
   const [selectedDate, setSelectedDate] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [selectingDates, setSelectingDates] = useState(false);
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const [currentMemberOpen, setCurrentMemberOpen] = useState(false);
   const [participantOpen, setParticipantOpen] = useState(false);
   const [paymentDate, setPaymentDate] = useState(localDateTimeValue());
   const [paymentNote, setPaymentNote] = useState("");
   const [payerId, setPayerId] = useState("");
-  const [scheduleDate, setScheduleDate] = useState("");
   const [scheduleNote, setScheduleNote] = useState("");
   const [participantId, setParticipantId] = useState("");
   const [orderDraft, setOrderDraft] = useState<string[]>([]);
@@ -147,12 +150,20 @@ export function CocaPage() {
   };
 
   const submitSchedule = async () => {
-    if (!scheduleDate) return;
-    const request = cocaScheduleCreateRequest(scheduleDate, scheduleNote);
-    await runProtected(request, "Visita adicionada à agenda.");
+    if (!selectedDates.length) return;
+    const request = cocaScheduleCreateRequest(selectedDates, scheduleNote);
+    await runProtected(request, `${selectedDates.length} visitas adicionadas à agenda em ordem de data.`);
     setScheduleOpen(false);
-    setScheduleDate("");
+    setSelectingDates(false);
+    setSelectedDates([]);
     setScheduleNote("");
+  };
+
+  const setCurrentMember = async (memberId: string) => {
+    if (!dashboard) return;
+    const request = cocaSetCurrentRequest(memberId, orderDraft);
+    await runProtected(request, `${dashboard.order.find((item) => item.memberId === memberId)?.name ?? "Responsável"} agora está na vez.`);
+    setCurrentMemberOpen(false);
   };
 
   const saveOrder = async () => {
@@ -173,7 +184,7 @@ export function CocaPage() {
           <section className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr]">
             <Card className="flex min-h-40 flex-col overflow-hidden border-emerald-200 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-950 text-white shadow-lg sm:col-span-2 lg:col-span-1">
               <CardContent className="flex flex-1 flex-col justify-between gap-5 p-5 sm:p-6">
-                <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-200/75">Quem paga agora</p><h2 className="mt-2 break-words text-xl font-bold sm:text-2xl">{dashboard.current.name}</h2><p className="mt-1 text-sm text-emerald-100/70">Responsável pela próxima Coca</p></div><Avatar name={dashboard.current.name} src={dashboard.current.photo} size="lg" className="shrink-0 bg-white/15 text-white ring-white/20" /></div>
+                <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-200/75">Quem paga agora</p><h2 className="mt-2 break-words text-xl font-bold sm:text-2xl">{dashboard.current.name}</h2><p className="mt-1 text-sm text-emerald-100/70">Responsável pela próxima Coca</p><Button variant="ghost" size="sm" className="mt-2 min-h-8 px-0 text-emerald-200 hover:bg-white/10 hover:text-white" onClick={() => setCurrentMemberOpen(true)}>Alterar responsável</Button></div><Avatar name={dashboard.current.name} src={dashboard.current.photo} size="lg" className="shrink-0 bg-white/15 text-white ring-white/20" /></div>
                 <Button fullWidth className="bg-emerald-400 text-emerald-950 hover:bg-emerald-300" leadingIcon={<ClipboardCheck className="size-5" />} onClick={() => { setPayerId(dashboard.current.memberId); setPaymentOpen(true); }}>Registrar pagamento</Button>
               </CardContent>
             </Card>
@@ -183,9 +194,10 @@ export function CocaPage() {
 
           <Card>
             <CardContent className="space-y-5 p-4 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-gray-950">Agenda da Coca</h2><p className="mt-1 text-sm text-gray-500">Programe apenas os dias em que o grupo pretende ir à salgadaria.</p></div><Button size="sm" leadingIcon={<Plus className="size-4" />} onClick={() => setScheduleOpen(true)}>Programar visita</Button></div>
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-gray-950">Agenda da Coca</h2><p className="mt-1 text-sm text-gray-500">Selecione várias datas; os responsáveis seguem a fila na ordem do calendário.</p></div><Button size="sm" leadingIcon={<Plus className="size-4" />} onClick={() => { setSelectingDates(true); setSelectedDates([]); }}>Selecionar dias</Button></div>
               <div className="flex items-center justify-between"><Button variant="ghost" size="sm" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Mês anterior"><ChevronLeft className="size-5" /></Button><h3 className="text-base font-bold capitalize text-gray-950">{currentMonthLabel}</h3><Button variant="ghost" size="sm" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Próximo mês"><ChevronRight className="size-5" /></Button></div>
-              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wide text-gray-400 sm:gap-2">{["D", "S", "T", "Q", "Q", "S", "S"].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}{monthData.cells.map((day, index) => { const date = day ? `${monthData.year}-${String(monthData.monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : `empty-${index}`; const item = day ? scheduleByDate.get(date) : undefined; return <button type="button" key={date} disabled={!day} onClick={() => day && setSelectedDate(date)} className={`relative min-h-12 rounded-lg p-2 text-sm transition sm:min-h-14 ${!day ? "bg-transparent" : date === today ? "bg-emerald-50 font-bold text-emerald-800 ring-1 ring-emerald-300" : "bg-gray-50 text-gray-700 hover:bg-emerald-50"} ${selectedDate === date ? "ring-2 ring-emerald-500" : ""}`}>{day}{item && <span className={`absolute bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full ${item.past ? "bg-gray-400" : "bg-emerald-500"}`} />}</button>; })}</div>
+              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wide text-gray-400 sm:gap-2">{["D", "S", "T", "Q", "Q", "S", "S"].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}{monthData.cells.map((day, index) => { const date = day ? `${monthData.year}-${String(monthData.monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : `empty-${index}`; const item = day ? scheduleByDate.get(date) : undefined; const chosen = selectedDates.includes(date); return <button type="button" key={date} disabled={!day || Boolean(item)} onClick={() => { if (!day) return; if (selectingDates) setSelectedDates((dates) => dates.includes(date) ? dates.filter((value) => value !== date) : [...dates, date].sort()); else setSelectedDate(date); }} className={`relative min-h-12 rounded-lg p-2 text-sm transition sm:min-h-14 ${!day ? "bg-transparent" : chosen ? "bg-emerald-600 font-bold text-white ring-2 ring-emerald-300" : date === today ? "bg-emerald-50 font-bold text-emerald-800 ring-1 ring-emerald-300" : item ? "bg-gray-100 text-gray-400" : "bg-gray-50 text-gray-700 hover:bg-emerald-50"} ${selectedDate === date && !selectingDates ? "ring-2 ring-emerald-500" : ""}`}>{day}{item && <span className={`absolute bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full ${item.past ? "bg-gray-400" : "bg-emerald-500"}`} />}</button>; })}</div>
+              {selectingDates && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 p-3"><span className="text-sm font-medium text-emerald-900">{selectedDates.length} dia(s) selecionado(s)</span><div className="flex gap-2"><Button size="sm" variant="secondary" onClick={() => { setSelectingDates(false); setSelectedDates([]); }}>Cancelar</Button><Button size="sm" disabled={!selectedDates.length} onClick={() => setScheduleOpen(true)}>Agendar em lote</Button></div></div>}
               <div className="flex flex-wrap gap-4 text-xs text-gray-500"><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-500" /> Visita prevista</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-gray-400" /> Data passada</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-300 ring-2 ring-emerald-100" /> Hoje</span></div>
               {selectedSchedule && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4"><div className="flex items-center gap-3"><Avatar name={selectedSchedule.memberName} src={selectedSchedule.memberPhoto} size="sm" /><div><p className="text-sm font-bold text-gray-950">{formatDate(selectedSchedule.scheduledFor)} · {selectedSchedule.memberName}</p><p className="text-xs text-gray-500">{selectedSchedule.note || "Pagamento previsto para esta visita."}</p></div></div><Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" leadingIcon={<Trash2 className="size-4" />} onClick={() => { const request = cocaScheduleDeleteRequest(selectedSchedule.id); void runProtected(request, "Data removida da agenda.").then(() => setSelectedDate("")).catch(() => undefined); }}>Remover</Button></div>}
             </CardContent>
@@ -202,8 +214,12 @@ export function CocaPage() {
         <div className="space-y-4"><label className="block text-sm font-semibold text-gray-700">Quem pagou<select value={payerId || dashboard?.current.memberId} onChange={(event) => setPayerId(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm">{dashboard?.order.map((item) => <option key={item.memberId} value={item.memberId}>{item.name}{item.memberId === dashboard.current.memberId ? " · vez atual" : ""}</option>)}</select></label>{payerId !== dashboard?.current.memberId && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">Este lançamento é fora da vez atual e avançará o rodízio a partir de quem efetivamente pagou.</p>}<label className="block text-sm font-semibold text-gray-700">Data e horário<input type="datetime-local" value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm" /></label><label className="block text-sm font-semibold text-gray-700">Observação <span className="font-normal text-gray-400">(opcional)</span><textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} maxLength={1000} rows={3} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm" placeholder="Ex.: Coca paga na visita de hoje" /></label><div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="secondary" onClick={() => setPaymentOpen(false)}>Cancelar</Button><Button loading={saving} leadingIcon={<ClipboardCheck className="size-4" />} onClick={() => void submitPayment().catch(() => undefined)}>Confirmar com facial</Button></div></div>
       </Modal>
 
-      <Modal open={scheduleOpen} onOpenChange={setScheduleOpen} title="Programar visita" description="A data futura será associada à sequência atual da fila.">
-        <div className="space-y-4"><label className="block text-sm font-semibold text-gray-700">Data<input type="date" value={scheduleDate} onChange={(event) => setScheduleDate(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm" /></label><label className="block text-sm font-semibold text-gray-700">Observação <span className="font-normal text-gray-400">(opcional)</span><textarea value={scheduleNote} onChange={(event) => setScheduleNote(event.target.value)} maxLength={1000} rows={3} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm" /></label><div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="secondary" onClick={() => setScheduleOpen(false)}>Cancelar</Button><Button loading={saving} disabled={!scheduleDate} leadingIcon={<CalendarDays className="size-4" />} onClick={() => void submitSchedule().catch(() => undefined)}>Confirmar com facial</Button></div></div>
+      <Modal open={scheduleOpen} onOpenChange={setScheduleOpen} title={`Agendar ${selectedDates.length} visitas`} description="As visitas serão salvas juntas e ordenadas pelas datas selecionadas. Os responsáveis seguirão a ordem atual do rodízio.">
+        <div className="space-y-4"><div className="flex flex-wrap gap-2">{selectedDates.map((date) => <span key={date} className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">{formatDate(date)}</span>)}</div><label className="block text-sm font-semibold text-gray-700">Observação <span className="font-normal text-gray-400">(opcional)</span><textarea value={scheduleNote} onChange={(event) => setScheduleNote(event.target.value)} maxLength={1000} rows={3} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm" /></label><div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="secondary" onClick={() => setScheduleOpen(false)}>Cancelar</Button><Button loading={saving} leadingIcon={<CalendarDays className="size-4" />} onClick={() => void submitSchedule().catch(() => undefined)}>Confirmar com facial</Button></div></div>
+      </Modal>
+
+      <Modal open={currentMemberOpen} onOpenChange={setCurrentMemberOpen} title="Alterar quem está na vez" description="A pessoa escolhida será movida para o início da fila. A mudança exige confirmação facial.">
+        <div className="space-y-2">{dashboard?.order.map((member) => <Button key={member.memberId} variant={member.memberId === dashboard.current.memberId ? "secondary" : "ghost"} fullWidth disabled={member.memberId === dashboard.current.memberId || saving} onClick={() => void setCurrentMember(member.memberId).catch(() => undefined)}>{member.name}{member.memberId === dashboard.current.memberId ? " · atual" : ""}</Button>)}</div>
       </Modal>
 
       <Modal open={participantOpen} onOpenChange={setParticipantOpen} title="Participantes da Coca" description="Adicionar ou remover alguém altera a fila global e exige confirmação facial.">
