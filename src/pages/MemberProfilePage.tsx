@@ -12,6 +12,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
 import { UpdateItem, WarningItem } from "../components/features";
+import { ProfilePhotoEditor } from "../components/features/ProfilePhotoEditor";
 import { WarningForm } from "../components/forms/WarningForm";
 import { PageHeader } from "../components/layout";
 import { Avatar, Badge, Button, Card, CardContent, ConfirmDialog, EmptyState, Modal, cn, useToast } from "../components/ui";
@@ -24,7 +25,7 @@ import {
   updateMemberPhotoRequest,
 } from "../services/operationService";
 import type { Update, Warning } from "../types";
-import { formatDateTime, formatRelativeTime, prepareProfilePhoto, sortUpdatesNewest } from "../utils";
+import { formatDateTime, formatRelativeTime, sortUpdatesNewest } from "../utils";
 
 type ProfileTab = "updates" | "warnings";
 
@@ -46,6 +47,7 @@ export function MemberProfilePage() {
   const [deletingWarning, setDeletingWarning] = useState<Warning | null>(null);
   const [deletingUpdate, setDeletingUpdate] = useState<Update | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
 
   const member = members.find((item) => item.id === memberId);
   const memberUpdates = useMemo(
@@ -74,14 +76,16 @@ export function MemberProfilePage() {
 
   const stats = getMemberStats(member.id);
 
-  const handlePhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+  const handlePhoto = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (file) setPhotoFile(file);
+  };
 
+  const savePhoto = async (photo: string) => {
+    setPhotoFile(null);
     setUploading(true);
     try {
-      const photo = await prepareProfilePhoto(file);
       const request = updateMemberPhotoRequest(photo);
       const proof = await requireFaceVerification(request);
       await performVerifiedOperation(request, proof);
@@ -122,7 +126,7 @@ export function MemberProfilePage() {
             </div>
             {actor?.id === member.id && (
             <div className="flex flex-wrap justify-center gap-2 sm:justify-end">
-              <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" onChange={handlePhoto} />
+              <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={handlePhoto} />
               <Button variant="secondary" loading={uploading} leadingIcon={<Camera className="size-4" />} onClick={() => fileInputRef.current?.click()}>
                 {member.foto ? "Trocar foto" : "Adicionar foto"}
               </Button>
@@ -228,6 +232,7 @@ export function MemberProfilePage() {
         />
       </Modal>
 
+      <ProfilePhotoEditor file={photoFile} onCancel={() => setPhotoFile(null)} onSave={savePhoto} />
       <ConfirmDialog
         open={Boolean(deletingWarning)}
         onOpenChange={(open) => !open && setDeletingWarning(null)}

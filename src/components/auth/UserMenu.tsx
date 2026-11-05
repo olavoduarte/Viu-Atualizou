@@ -10,9 +10,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { Avatar, cn, useToast } from "../ui";
 import { FacialStatus } from "./FacialStatus";
+import { useAppStore } from "../../hooks/useAppStore";
 
 export function UserMenu() {
   const { member, user, signOut } = useAuth();
+  const { members } = useAppStore();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,6 +40,8 @@ export function UserMenu() {
   }, [open]);
 
   if (!member || !user) return null;
+  const currentMember = members.find((item) => item.id === member.id);
+  const currentPhoto = currentMember ? currentMember.foto : member.foto;
 
   const handleSignOut = async () => {
     setLeaving(true);
@@ -64,7 +68,7 @@ export function UserMenu() {
         onClick={() => setOpen((current) => !current)}
         className="flex min-h-11 items-center gap-2 rounded-lg p-1.5 text-left transition hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
       >
-        <Avatar name={member.nome} src={member.foto} size="sm" />
+        <Avatar name={member.nome} src={currentPhoto} size="sm" />
         <span className="hidden min-w-0 max-w-32 lg:block">
           <span className="block truncate text-xs font-bold text-gray-900">
             {member.nome}
@@ -89,7 +93,7 @@ export function UserMenu() {
         >
           <div className="border-b border-gray-100 p-4">
             <div className="flex min-w-0 items-center gap-3">
-              <Avatar name={member.nome} src={member.foto} size="md" />
+              <Avatar name={member.nome} src={currentPhoto} size="md" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold text-gray-950">{member.nome}</p>
                 <p className="truncate text-xs text-gray-500">

@@ -25,8 +25,10 @@ import {
 } from "../components/ui";
 import { formatDateTime } from "../utils";
 import { useTheme, type ThemePreference } from "../theme/ThemeProvider";
+import { useAppStore } from "../hooks/useAppStore";
 
 export function AccountPage() {
+  const { members } = useAppStore();
   const {
     member,
     user,
@@ -155,7 +157,7 @@ export function AccountPage() {
           <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
             <Avatar
               name={member.nome}
-              src={member.foto}
+              src={members.find((item) => item.id === member.id) ? members.find((item) => item.id === member.id)!.foto : member.foto}
               size="xl"
               className="ring-4 ring-white shadow-md"
             />
