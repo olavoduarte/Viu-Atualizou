@@ -13,8 +13,8 @@ export type BadgeTone =
 const toneClasses: Record<BadgeTone, string> = {
   neutral: "bg-gray-100 text-gray-700 ring-gray-200",
   accent: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  success: "bg-green-50 text-green-700 ring-green-200",
-  warning: "bg-amber-50 text-amber-800 ring-amber-200",
+  success: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  warning: "bg-red-50 text-red-700 ring-red-200",
   danger: "bg-red-50 text-red-700 ring-red-200",
   info: "bg-sky-50 text-sky-700 ring-sky-200",
 };

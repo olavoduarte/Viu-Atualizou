@@ -188,7 +188,7 @@ export function CocaPage() {
   };
 
   if (loading && !dashboard) {
-    return <div className="flex min-h-72 items-center justify-center text-sm text-gray-500"><RefreshCw className="mr-2 size-4 animate-spin" /> Carregando a Coca da Vez...</div>;
+    return <div data-coca-loading="true" role="status" aria-busy="true" className="flex min-h-72 items-center justify-center text-sm text-gray-500"><RefreshCw className="mr-2 size-4 animate-spin" /> Carregando a Coca da Vez...</div>;
   }
 
   return (

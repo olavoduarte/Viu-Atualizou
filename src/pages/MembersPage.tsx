@@ -78,7 +78,7 @@ export function MembersPage() {
                   {actor?.role === "admin" && <Button size="sm" variant="ghost" leadingIcon={<ImagePlus className="size-4" />} disabled={savingPhoto} onClick={() => { setPhotoTarget(member); setTimeout(() => photoInput.current?.click(), 0); }}>
                     Foto
                   </Button>}
-                  <Button size="sm" variant="ghost" leadingIcon={<ShieldAlert className="size-4" />} onClick={() => setWarningTarget(member)}>
+                  <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50 hover:text-red-800" leadingIcon={<ShieldAlert className="size-4" />} onClick={() => setWarningTarget(member)}>
                     Advertir
                   </Button>
                   <Link to={`/membros/${member.id}`} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-800 shadow-sm hover:bg-gray-50">

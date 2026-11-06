@@ -66,6 +66,13 @@
 [data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { background-color: #27272a; color: #fafafa; border-color: #3f3f46; }
 [data-theme="dark"] input::placeholder, [data-theme="dark"] textarea::placeholder { color: #a1a1aa; }
 [data-theme="dark"] .bg-emerald-50 { background-color: #19382f; }
+/* Translucent light surfaces need their own dark variants as well. */
+[data-theme="dark"] .bg-emerald-50\/60 { background-color: rgb(25 56 47 / .60); }
+[data-theme="dark"] .bg-emerald-50\/70 { background-color: rgb(25 56 47 / .70); }
+[data-theme="dark"] .bg-gray-50\/70 { background-color: rgb(39 39 42 / .70); }
+[data-theme="dark"] .border-emerald-100 { border-color: #34745d; }
+[data-theme="dark"] .text-emerald-800, [data-theme="dark"] .text-emerald-900, [data-theme="dark"] .text-emerald-950 { color: #a7f3d0; }
+[data-theme="dark"] .text-emerald-800\/75 { color: rgb(167 243 208 / .85); }
 [data-theme="dark"] .bg-emerald-100 { background-color: #245244; }
 [data-theme="dark"] .text-emerald-700 { color: #7ee2ba; }
 [data-theme="dark"] .border-emerald-200 { border-color: #34745d; }
@@ -77,6 +84,17 @@
 [data-theme="dark"] .bg-amber-50 { background-color: #3b3019; }
 [data-theme="dark"] .border-amber-200 { border-color: #8c6d2d; }
 [data-theme="dark"] .text-amber-900 { color: #fde68a; }
+[data-theme="dark"] .bg-amber-50\/60 { background-color: rgb(59 48 25 / .60); }
+[data-theme="dark"] .bg-amber-100 { background-color: #493819; }
+[data-theme="dark"] .text-amber-700, [data-theme="dark"] .text-amber-800 { color: #fde68a; }
+[data-theme="dark"] .bg-red-100 { background-color: #492529; }
+[data-theme="dark"] .bg-sky-50 { background-color: #152f40; }
+[data-theme="dark"] .bg-sky-50\/60 { background-color: rgb(21 47 64 / .60); }
+[data-theme="dark"] .bg-sky-100 { background-color: #1d3d50; }
+[data-theme="dark"] .text-sky-700 { color: #7dd3fc; }
+[data-theme="dark"] .border-sky-200 { border-color: #37627b; }
+[data-theme="dark"] .bg-violet-50 { background-color: #2e2341; }
+[data-theme="dark"] .text-violet-700 { color: #c4b5fd; }
 
 * {
   box-sizing: border-box;
@@ -125,6 +143,11 @@ input[type="date"] {
 
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Keep the initial Coca loader free of the page footer, without a state-effect flash. */
+.app-shell main:has([data-coca-loading="true"]) + footer {
+  display: none;
 }
 
 .page-bottom-space {

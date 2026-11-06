@@ -109,7 +109,7 @@ export function MemberProfilePage() {
       <PageHeader
         title="Perfil"
         description="Estatísticas e atividade individual."
-        actions={<Button leadingIcon={<ShieldAlert className="size-4" />} onClick={() => setWarningModalOpen(true)}>Adicionar advertência</Button>}
+        actions={<Button variant="danger" leadingIcon={<ShieldAlert className="size-4" />} onClick={() => setWarningModalOpen(true)}>Adicionar advertência</Button>}
       />
 
       <Card className="overflow-hidden shadow-soft">
@@ -156,8 +156,8 @@ export function MemberProfilePage() {
               <p className="mt-1 text-2xl font-bold text-gray-950">{stats.totalAtualizacoes}</p>
             </div>
             <div className="py-4 sm:px-5">
-              <p className="text-xs font-bold uppercase text-gray-400">Advertências</p>
-              <p className="mt-1 text-2xl font-bold text-gray-950">{stats.totalAdvertencias}</p>
+              <p className="text-xs font-bold uppercase text-red-700">Advertências</p>
+              <p className="mt-1 text-2xl font-bold text-red-700">{stats.totalAdvertencias}</p>
             </div>
             <div className="py-4 sm:px-5 sm:last:pr-0">
               <p className="text-xs font-bold uppercase text-gray-400">Última atualização</p>
@@ -183,7 +183,7 @@ export function MemberProfilePage() {
           role="tab"
           aria-selected={tab === "warnings"}
           onClick={() => setTab("warnings")}
-          className={cn("flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold whitespace-nowrap transition sm:gap-2 sm:px-3 sm:text-sm", tab === "warnings" ? "bg-amber-50 text-amber-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-800")}
+          className={cn("flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold whitespace-nowrap transition sm:gap-2 sm:px-3 sm:text-sm", tab === "warnings" ? "bg-red-50 text-red-700" : "text-gray-500 hover:bg-gray-50 hover:text-gray-800")}
         >
           <ShieldAlert className="size-4" />Advertências <span className="text-xs">({memberWarnings.length})</span>
         </button>

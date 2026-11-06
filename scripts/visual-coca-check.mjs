@@ -32,6 +32,32 @@ try {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
   const page = await context.newPage();
+  let finishDashboard;
+  const dashboardGate=new Promise(resolve=>{finishDashboard=resolve;});
+  await page.route("**/rest/v1/rpc/get_coca_dashboard",async route=>{
+    await dashboardGate;
+    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(dashboard)});
+  });
+  await page.goto("http://127.0.0.1:5174/coca");
+  await page.getByText("Carregando a Coca da Vez...",{exact:true}).waitFor();
+  if(await page.locator("footer").isVisible())throw Error("Footer visível durante carregamento da Coca");
+  finishDashboard();
+  await page.getByText("Ordem do rodízio",{exact:true}).waitFor();
+  if(!await page.locator("footer").isVisible())throw Error("Footer ausente após carregar");
+  await page.unroute("**/rest/v1/rpc/get_coca_dashboard");
+  console.log("Footer oculto durante carregamento e restaurado após resposta OK");
+  for(const width of [390,1440]){
+    await page.setViewportSize({width,height:900});
+    await page.goto("http://127.0.0.1:5174/membros");
+    await page.getByRole("heading",{name:"Membros",exact:true}).waitFor();
+    const alignment=await page.evaluate(()=>{
+      const scroll=document.querySelector("#app-scroll");scroll.scrollTop=scroll.scrollHeight;
+      return {footer:document.querySelector("footer").getBoundingClientRect().bottom,bottom:scroll.getBoundingClientRect().bottom-padding()};
+      function padding(){return parseFloat(getComputedStyle(scroll).paddingBottom);}
+    });
+    if(Math.abs(alignment.footer-alignment.bottom)>2)throw Error("Footer de Membros fora do final "+JSON.stringify(alignment));
+  }
+  console.log("Footer de Membros alinhado ao final no mobile e desktop OK");
   for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: width >= 768 ? 900 : 800 });
     await page.goto("http://127.0.0.1:5174/coca");
@@ -85,6 +111,45 @@ try {
     if (scrollTop !== 0) throw new Error(`A navegação para ${path} não voltou ao início.`);
   }
   console.log("Navegação e retorno ao início OK");
+  const stamp=new Date().toISOString();
+  await page.route("**/rest/v1/updates?**",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify([{id:"update-test",member_id:members[0].id,tipo:"Aula",aula:"Aula de teste",sala:"101",local:"Campus",descricao:"Atualização de teste",data_hora:stamp,created_at:stamp}])}));
+  await page.route("**/rest/v1/warnings?**",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify([{id:"warning-test",member_id:members[0].id,applied_by:members[0].id,motivo:"Advertência de teste",data_hora:stamp,created_at:stamp}])}));
+  await page.goto("http://127.0.0.1:5174/");
+  await page.getByText("Atualizado",{exact:true}).waitFor();
+  for(const theme of ["light","dark"]){
+    await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
+    await page.waitForTimeout(350);
+    const badge=await page.getByText("Atualizado",{exact:true}).evaluate(el=>({background:getComputedStyle(el).backgroundColor,classes:el.className}));
+    if(!badge.classes.includes("bg-emerald-50")||(theme==="dark"&&badge.background!=="rgb(25, 56, 47)"))throw Error("Badge Atualizado incorreto "+JSON.stringify(badge));
+    const warning=page.getByText("1 ADV",{exact:true}).first();
+    await warning.waitFor();
+    if(!await warning.evaluate(el=>el.classList.contains("bg-red-50")&&el.classList.contains("text-red-700")))throw Error("Advertência sem vermelho");
+    await page.screenshot({path:join(output,`status-warning-${theme}.png`)});
+  }
+  await page.unroute("**/rest/v1/updates?**");await page.unroute("**/rest/v1/warnings?**");
+  await page.evaluate(()=>{document.documentElement.dataset.theme="light";});
+  console.log("Atualizado com verde legível e advertências vermelhas nos dois temas OK");
+  await page.goto("http://127.0.0.1:5174/atualizar");
+  await page.getByText("Publicada por",{exact:true}).waitFor();
+  for(const theme of ["light","dark"]){
+    await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
+    await page.waitForTimeout(350);
+    const ratios=await page.getByText("Usuário conectado",{exact:true}).evaluate(label=>{
+      const panel=label.parentElement.parentElement;
+      const canvas=document.createElement("canvas");canvas.width=canvas.height=1;const ctx=canvas.getContext("2d");
+      const rgb=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data];};
+      const base=rgb(getComputedStyle(panel.closest(".bg-white")).backgroundColor);
+      ctx.fillStyle=getComputedStyle(panel.closest(".bg-white")).backgroundColor;ctx.fillRect(0,0,1,1);
+      ctx.fillStyle=getComputedStyle(panel).backgroundColor;ctx.fillRect(0,0,1,1);const background=[...ctx.getImageData(0,0,1,1).data];
+      const luminance=channels=>channels.slice(0,3).map(value=>{value/=255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;}).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
+      const contrast=color=>{const a=luminance(rgb(color)),b=luminance(background);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
+      return {label:contrast(getComputedStyle(label).color),name:contrast(getComputedStyle(label.previousElementSibling).color),background,base};
+    });
+    if(ratios.label<4.5||ratios.name<4.5)throw Error("Contraste insuficiente "+theme+" "+JSON.stringify(ratios));
+    await page.screenshot({path:join(output,`update-contrast-${theme}.png`)});
+    console.log(`Publicada por (${theme}): contraste nome ${ratios.name.toFixed(2)}:1, legenda ${ratios.label.toFixed(2)}:1 OK`);
+  }
+  await page.evaluate(()=>{document.documentElement.dataset.theme="light";});
   await page.goto(`http://127.0.0.1:5174/membros/${members[0].id}`);
   await page.getByRole("button", { name: "Adicionar foto" }).waitFor();
   for (const [width, height] of [[200, 400], [400, 200], [300, 300]]) {
