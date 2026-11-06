@@ -32,7 +32,7 @@ try {
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
   const page = await context.newPage();
-  for (const width of [320, 375, 390, 430, 768, 1440]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: width >= 768 ? 900 : 800 });
     await page.goto("http://127.0.0.1:5174/coca");
     try { await page.getByText("Ordem do rodízio", { exact: true }).waitFor({ timeout: 15000 }); }
@@ -48,6 +48,18 @@ try {
     if (metrics.scrollWidth > width || (metrics.contentWidth ?? 0) > width) throw new Error(`Transbordamento em ${width}px: ${JSON.stringify(metrics)}`);
     if (metrics.before.top !== metrics.after.top || metrics.before.bottom !== metrics.after.bottom) throw new Error(`Navegação instável em ${width}px`);
     await page.screenshot({ path: join(output, `coca-${width}.png`) });
+    for(const theme of ["light","dark"]){
+      await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
+      const appearance=await page.evaluate(()=>{
+        const scroll=document.querySelector("#app-scroll"),nav=document.querySelector(".mobile-floating-nav"),surface=document.querySelector(".mobile-floating-nav__surface");
+        const style=getComputedStyle(surface);
+        return {background:getComputedStyle(document.querySelector(".app-shell")).backgroundColor,card:getComputedStyle(document.querySelector("main div.bg-white")).backgroundColor,navVisible:nav.getBoundingClientRect().height>0,scrollBottom:scroll.getBoundingClientRect().bottom,navTop:nav.getBoundingClientRect().top,padding:parseFloat(getComputedStyle(scroll).paddingBottom),navHeight:nav.getBoundingClientRect().height,surface:style.backgroundColor,blur:style.backdropFilter};
+      });
+      if(theme==="dark"&&(appearance.background!=="rgb(9, 9, 11)"||appearance.card!=="rgb(24, 24, 27)"))throw Error("Paleta dark "+JSON.stringify(appearance));
+      if(appearance.navVisible&&(appearance.scrollBottom<=appearance.navTop||appearance.padding<appearance.navHeight||!appearance.surface.startsWith("rgba")||!appearance.blur.includes("18px")))throw Error("Dock sem transparência/compensação "+JSON.stringify(appearance));
+      await page.screenshot({path:join(output,`coca-${width}-${theme}.png`)});
+    }
+    await page.evaluate(()=>{document.documentElement.dataset.theme="light";});
     console.log(`${width}px OK`);
   }
   await page.setViewportSize({ width: 390, height: 844 });

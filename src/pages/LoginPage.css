@@ -2,7 +2,11 @@
 .viu-login .login-layout{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);border:1px solid #27272a;border-radius:28px;overflow:hidden}
 .viu-login .login-form-column{display:flex;align-items:center;justify-content:center;padding:32px 20px}
 .viu-login .login-form-wrap{width:100%;max-width:448px;display:flex;flex-direction:column;gap:22px}
-.viu-login .login-brand{display:flex;align-items:center;gap:10px;color:#a1a1aa;font-size:14px}
+.viu-login .login-brand{display:flex;align-items:center;gap:12px;color:#fafafa}
+.viu-login .login-brand svg{width:32px;height:32px;flex-shrink:0}
+.viu-login .login-brand strong{display:block;font-size:24px;font-weight:650;line-height:1.2}
+.viu-login .login-brand span{display:block;margin-top:5px;color:#a1a1aa;font-size:11px;line-height:1.5}
+@media(min-width:768px){.viu-login .login-brand svg{width:36px;height:36px}.viu-login .login-brand strong{font-size:28px}.viu-login .login-brand span{font-size:12px}}
 .viu-login h1{font-size:clamp(36px,4vw,48px);font-weight:300;letter-spacing:-.05em;line-height:1.2;margin:8px 0 0}
 .viu-login .login-description,.viu-login .login-security{color:#a1a1aa;font-size:14px;line-height:1.6;margin:0}
 .viu-login form{display:flex;flex-direction:column;gap:10px}

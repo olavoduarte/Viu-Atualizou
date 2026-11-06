@@ -124,7 +124,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
   const requestIdRef = useRef(0);
 
-  const applyUser = useCallback(async (nextUser: User | null) => {
+  const applyUser = useCallback(async (nextUser: User | null, preserveProfile = false) => {
     const requestId = ++requestIdRef.current;
     setUser(nextUser);
 
@@ -151,8 +151,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return nextMember;
     } catch (error) {
       if (requestId === requestIdRef.current) {
-        setMember(null);
-        setAuthError(
+        setMember((current) => preserveProfile && current?.authUserId === nextUser.id ? current : null);
+        if (!preserveProfile) setAuthError(
           error instanceof Error
             ? error.message
             : "Não foi possível carregar seu perfil.",
@@ -200,14 +200,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     const {
       data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
+    } = client.auth.onAuthStateChange((event, session) => {
       if (!active) return;
 
       // Keep Supabase auth callbacks synchronous. Profile loading starts after
       // the auth client releases its internal session lock.
       globalThis.setTimeout(() => {
         if (!active) return;
-        void applyUser(session?.user ?? null).catch(() => undefined);
+        // A pending email is an accepted Auth update, not a member profile change.
+        if (event === "USER_UPDATED" && session?.user.new_email) {
+          setUser(session.user);
+          return;
+        }
+        void applyUser(session?.user ?? null, event === "USER_UPDATED" || event === "SIGNED_IN" || event === "TOKEN_REFRESHED").catch(() => undefined);
       }, 0);
     });
 
@@ -339,11 +344,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
         password,
       });
       if (error || data.user?.id !== user.id) {
-        throw friendlyAuthError(error, "Não foi possível confirmar sua senha.");
+        throw new Error("Confirmação de senha: " + friendlyAuthError(error, "Não foi possível confirmar sua senha.").message);
       }
-      await applyUser(data.user);
+      // SIGNED_IN refreshes the same UUID. Profile availability is independent
+      // of whether Supabase accepted the password.
+      setUser(data.user);
     },
-    [applyUser, user],
+    [user],
   );
 
   const updateMemberName = useCallback(
@@ -375,10 +382,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
         email: normalizedEmail,
       }, { emailRedirectTo: new URL("/minha-conta", window.location.origin).href });
       if (error) {
-        throw friendlyAuthError(error, "Não foi possível atualizar seu email.");
+        const detail = friendlyAuthError(error, "Não foi possível atualizar seu email.").message;
+        throw new Error("Solicitação de email: " + detail);
       }
-      await applyUser(data.user);
-      return { pending: data.user.email?.toLocaleLowerCase("en-US") !== normalizedEmail };
+      const pending = data.user.email?.toLocaleLowerCase("en-US") !== normalizedEmail;
+      setUser(data.user);
+      let profileRefreshFailed = false;
+      if (!pending) {
+        try { await applyUser(data.user, true); }
+        catch { profileRefreshFailed = true; }
+      }
+      return { pending, profileRefreshFailed };
     },
     [applyUser],
   );

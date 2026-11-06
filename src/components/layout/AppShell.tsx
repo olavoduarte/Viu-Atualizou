@@ -17,9 +17,9 @@ export function AppShell({
   mainClassName,
 }: AppShellProps) {
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-gray-50 text-gray-950">
+    <div className="app-shell relative flex h-dvh flex-col overflow-hidden bg-gray-50 text-gray-950">
       <AppHeader actions={headerActions} />
-      <div id="app-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div id="app-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-0">
       <main
         className={cn(
           "mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8",

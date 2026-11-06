@@ -6,7 +6,7 @@ import {
   Save,
   UserRound,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth";
@@ -49,6 +49,7 @@ export function AccountPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
+  const emailInFlight = useRef(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [savingTheme, setSavingTheme] = useState(false);
@@ -79,6 +80,8 @@ export function AccountPage() {
 
   const saveEmail = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (emailInFlight.current) return;
+    emailInFlight.current = true;
     setSavingEmail(true);
     try {
       await revalidatePassword(emailPassword);
@@ -88,12 +91,14 @@ export function AccountPage() {
         result.pending ? "Confirmação de email pendente." : "Email atualizado.",
         result.pending ? "Verifique o endereço atual e o novo. Confirme os links enviados pelo Supabase; seu email permanece o atual até a confirmação." : "Seu endereço de acesso foi atualizado.",
       );
+      if (result.profileRefreshFailed) toast.warning("Email aceito; perfil aguardando atualização.", "O endereço foi atualizado no serviço de autenticação. Recarregue a página para atualizar os dados do perfil.");
     } catch (error) {
       toast.error(
         "Não foi possível atualizar o email.",
         error instanceof Error ? error.message : undefined,
       );
     } finally {
+      emailInFlight.current = false;
       setSavingEmail(false);
     }
   };

@@ -108,7 +108,7 @@ export function LoginPage() {
   const blocked = submitting || isLoading || recovering || Boolean(configurationError);
   return <main className="viu-login"><div className="login-layout">
     <section className="login-form-column"><div className="login-form-wrap">
-      <div className="login-brand"><RadioTower size={22}/> Viu Atualizou</div>
+      <div className="login-brand"><RadioTower aria-hidden="true"/><div><strong>Viu Atualizou</strong><span>100% atualizado igual Bomba Patch</span></div></div>
       <h1>Boas-vindas</h1><p className="login-description">Entre na sua conta e continue de onde parou.</p>
       {configurationError && <div className="login-notice" role="alert"><strong>Autenticação não configurada</strong><p>{configurationError}</p></div>}
       {(error || (!configurationError && authError)) && <div className="login-notice login-error" role="alert">{error || authError}</div>}

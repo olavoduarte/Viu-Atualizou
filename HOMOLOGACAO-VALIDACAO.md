@@ -40,4 +40,32 @@ No Supabase de homologação agavlcyqkvlekffmoggt:
 6. Validar login por senha/facial, recuperação e alteração de email ponta a ponta nas caixas de entrada reais.
 7. Validar Safari/iPhone físico, teclado virtual, rolagem e câmera real. As verificações locais usam Chromium; não comprovam Safari.
 
-Não foi possível confirmar configuração privada do Auth/SMTP ou realizar biometria real sem acesso autenticado e participação do usuário. Por determinação da tarefa, o push aguarda essas validações obrigatórias; a implementação local não equivale à aprovação completa da homologação.
+Não foi possível confirmar configuração privada do Auth/SMTP ou realizar biometria real sem acesso autenticado e participação do usuário. O commit f1dd5bd foi posteriormente publicado em homologação por autorização do usuário; as validações reais permanecem pendentes.
+
+## Refinamentos locais posteriores (base f1dd5bd)
+
+Publicação: proibida até novo comando do usuário. Este refinamento permanece somente no checkout local da branch homologacao.
+
+- Marca maior: RadioTower de 32/36 px, nome de 24/28 px e frase “100% atualizado igual Bomba Patch”, preservando Boas-vindas e handlers.
+- Depoimentos demonstrativos alterados para Vandrei Ribeiro e Kim Jam Young, com iniciais e os textos solicitados.
+- Tema escuro: fundo #09090b, cards #18181b, modais #202023, campos #27272a e bordas #3f3f46. Os seletores funcionais de esmeralda/erro/advertência e regras do tema claro foram preservados.
+- Dock: surface rgba(255,255,255,.65) no claro e rgba(24,24,27,.60) no escuro, blur de 18 px e saturação 140%, com prefixo WebKit e fallback. Agora fica absoluta no AppShell, fora de app-scroll; a rolagem passa por trás dela e possui padding inferior de 96 px mais safe area. A estrutura mantém header e menu ancorados; desktop continua com a navegação existente.
+
+### Diagnóstico do email
+
+Falha reproduzida em teste: auth.updateUser aceita a mudança, mas applyUser falha no SELECT do membro. Antes, a exceção alcançava saveEmail e exibia toast de erro da solicitação já aceita. A reautenticação também dependia desnecessariamente desse SELECT.
+
+Agora a reautenticação confirma a senha no Supabase sem condicionar seu resultado à disponibilidade do perfil. A solicitação pendente atualiza o usuário Auth sem recarregar o membro. Na confirmação imediata, falha de atualização do perfil gera resultado separado profileRefreshFailed e aviso, preservando o perfil já carregado do mesmo UUID. Falhas reais de senha e da solicitação permanecem erros com identificação da etapa. O formulário bloqueia submissões simultâneas. Eventos de Auth mantêm o callback síncrono e o carregamento posterior; a sessão e autorização do backend continuam obrigatórias.
+
+Isso comprova e corrige uma causa possível no código. Sem reprodução autenticada do relato e logs da homologação, não é possível atribuir o erro real do usuário exclusivamente a ela, nem afirmar que SMTP, URLs permitidas e confirmação por links estão validados. As instruções de homologação acima permanecem necessárias. Não foram modificados banco, triggers, credenciais, confirmação segura ou funções.
+
+### Verificações deste refinamento
+
+- typecheck, lint, 47 testes em 13 arquivos e build aprovados (permanece aviso de bundle >500 kB).
+- visual:check aprovado; scripts de login e Coca executados nas oito larguras: 320, 375, 390, 430, 768, 1024, 1440 e 1920 px.
+- Login: marca/subtítulo, depoimentos desktop, WebGL2, fallback, senha visível e erro Auth simulado.
+- Coca/shell: temas claro/escuro, cores computadas do fundo/cards, transparência e blur computados, sobreposição com área rolável, compensação inferior, scroll e rotas; editor/foto e cancelamento facial mantidos.
+- Testes novos de email: senha rejeitada, SMTP rejeitado, pendência aceita com perfil indisponível, confirmação aceita com falha posterior e confirmação com perfil atualizado, mantendo UUID.
+- Screenshots inspecionados no login de 320 px e no shell/Coca escuro de 390 px.
+
+Arquivos deste refinamento: LoginPage.tsx, LoginPage.css, TopografiaStage.tsx, MobileBottomNav.tsx, novo MobileBottomNav.css, AppShell.tsx, index.css, AccountPage.tsx, AuthProvider.tsx, auth/types.ts, novo email-update.test.tsx, scripts/visual-login-check.mjs, scripts/visual-coca-check.mjs e este relatório.
