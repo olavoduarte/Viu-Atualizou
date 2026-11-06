@@ -82,11 +82,11 @@ export function AccountPage() {
     setSavingEmail(true);
     try {
       await revalidatePassword(emailPassword);
-      await updateEmail(email);
+      const result = await updateEmail(email);
       setEmailPassword("");
       toast.success(
-        "Solicitação enviada.",
-        "Confirme o novo endereço pelo email, se solicitado.",
+        result.pending ? "Confirmação de email pendente." : "Email atualizado.",
+        result.pending ? "Verifique o endereço atual e o novo. Confirme os links enviados pelo Supabase; seu email permanece o atual até a confirmação." : "Seu endereço de acesso foi atualizado.",
       );
     } catch (error) {
       toast.error(
@@ -246,6 +246,7 @@ export function AccountPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={saveEmail} className="space-y-5">
+              {user.new_email && user.new_email !== user.email && <p role="status" className="text-sm text-gray-500">Alteração para {user.new_email} aguardando confirmação. Verifique as caixas de entrada do endereço atual e do novo.</p>}
               <FormField label="Novo email" htmlFor="account-email" required>
                 <Input
                   id="account-email"

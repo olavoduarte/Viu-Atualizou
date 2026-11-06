@@ -373,11 +373,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
       const { data, error } = await requireClient().auth.updateUser({
         email: normalizedEmail,
-      });
+      }, { emailRedirectTo: new URL("/minha-conta", window.location.origin).href });
       if (error) {
         throw friendlyAuthError(error, "Não foi possível atualizar seu email.");
       }
       await applyUser(data.user);
+      return { pending: data.user.email?.toLocaleLowerCase("en-US") !== normalizedEmail };
     },
     [applyUser],
   );

@@ -58,7 +58,7 @@ try {
   await page.getByRole("dialog", { name: "Confirmar identidade" }).waitFor();
   await page.getByRole("dialog", { name: "Confirmar identidade" }).getByRole("button", { name: "Cancelar" }).click();
   await page.getByRole("button", { name: "Selecionar dias" }).click();
-  await page.getByRole("button", { name: /simulação/ }).last().click();
+  await page.getByRole("button", { name: /sem agendamento/ }).last().click();
   await page.getByRole("button", { name: "Agendar em lote" }).click();
   await page.getByRole("dialog", { name: /Agendar/ }).getByRole("button", { name: "Confirmar com facial" }).click();
   await page.getByRole("dialog", { name: "Confirmar identidade" }).waitFor();

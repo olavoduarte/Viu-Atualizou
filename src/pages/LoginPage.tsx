@@ -1,10 +1,6 @@
 import {
-  AlertTriangle,
   Eye,
   EyeOff,
-  KeyRound,
-  LogIn,
-  Mail,
   RadioTower,
   ShieldCheck,
 } from "lucide-react";
@@ -12,7 +8,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth";
-import { Button, Card, CardContent, FormField, Input } from "../components/ui";
+import { TopografiaStage } from "../components/TopografiaStage";
+import "./LoginPage.css";
 import { CameraCapture, type FaceCapture } from "../components/facial";
 import { faceLogin, FacialServiceError } from "../services/facialService";
 
@@ -108,157 +105,22 @@ export function LoginPage() {
     } finally { setFacialSubmitting(false); }
   };
 
-  return (
-    <main className="min-h-dvh bg-gray-50 px-4 py-8 sm:flex sm:items-center sm:justify-center sm:px-6">
-      <div className="mx-auto w-full max-w-md">
-        <div className="mb-7 text-center">
-          <span className="mx-auto flex size-14 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-soft">
-            <RadioTower className="size-7" aria-hidden="true" />
-          </span>
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-gray-950">
-            Viu Atualizou
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            100% atualizado igual Bomba Patch.
-          </p>
-        </div>
-
-        <Card className="shadow-soft">
-          <CardContent className="space-y-6">
-            <div>
-              <h2 className="text-xl font-bold text-gray-950">Entre na sua conta</h2>
-              <p className="mt-1 text-sm leading-6 text-gray-500">
-                Use o acesso individual vinculado ao seu perfil do grupo.
-              </p>
-            </div>
-
-            {configurationError && (
-              <div
-                role="alert"
-                className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-              >
-                <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="font-bold">Autenticação não configurada</p>
-                  <p className="mt-1 leading-5">{configurationError}</p>
-                </div>
-              </div>
-            )}
-
-            {(error || (!configurationError && authError)) && (
-              <div
-                role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-              >
-                {error || authError}
-              </div>
-            )}
-
-            {message && (
-              <div
-                role="status"
-                className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-              >
-                {message}
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <FormField label="Email" htmlFor="login-email" required>
-                <div className="relative">
-                  <Mail
-                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="login-email"
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    autoComplete="email"
-                    inputMode="email"
-                    placeholder="nome@viuliberou.com.br"
-                    className="pl-10"
-                    disabled={submitting || Boolean(configurationError)}
-                    required
-                  />
-                </div>
-              </FormField>
-
-              <FormField label="Senha" htmlFor="login-password" required>
-                <div className="relative">
-                  <KeyRound
-                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="login-password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete="current-password"
-                    placeholder="Sua senha"
-                    className="px-10"
-                    disabled={submitting || Boolean(configurationError)}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((current) => !current)}
-                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                    className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="size-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="size-4" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-              </FormField>
-
-              <Button
-                type="submit"
-                fullWidth
-                size="lg"
-                loading={submitting || isLoading}
-                leadingIcon={<LogIn className="size-5" aria-hidden="true" />}
-                disabled={Boolean(configurationError) || recovering}
-              >
-                Entrar
-              </Button>
-            </form>
-
-            {facialMode ? (
-              <div className="space-y-4 border-t border-gray-100 pt-5">
-                <p className="text-center text-sm text-gray-600">Use a câmera frontal para entrar automaticamente.</p>
-                <CameraCapture disabled={facialSubmitting} captureLabel="Entrar com reconhecimento facial" onCapture={handleFaceCapture} />
-                <button type="button" className="mx-auto block text-sm font-semibold text-emerald-700" onClick={() => { setFacialMode(false); setError(""); }}>Voltar ao login tradicional</button>
-              </div>
-            ) : (
-              <button type="button" disabled={Boolean(configurationError) || submitting} onClick={() => { setFacialMode(true); setError(""); }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-emerald-200 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">
-                <ShieldCheck className="size-4" /> Entrar com reconhecimento facial
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => void handlePasswordReset()}
-              disabled={
-                recovering || submitting || isLoading || Boolean(configurationError)
-              }
-              className="mx-auto block min-h-10 rounded-lg px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {recovering ? "Enviando..." : "Esqueci minha senha"}
-            </button>
-          </CardContent>
-        </Card>
-
-        <p className="mt-5 flex items-center justify-center gap-2 text-center text-xs text-gray-500">
-          <ShieldCheck className="size-4 text-emerald-600" aria-hidden="true" />
-          Ações importantes também exigem confirmação facial.
-        </p>
-      </div>
-    </main>
-  );
+  const blocked = submitting || isLoading || recovering || Boolean(configurationError);
+  return <main className="viu-login"><div className="login-layout">
+    <section className="login-form-column"><div className="login-form-wrap">
+      <div className="login-brand"><RadioTower size={22}/> Viu Atualizou</div>
+      <h1>Boas-vindas</h1><p className="login-description">Entre na sua conta e continue de onde parou.</p>
+      {configurationError && <div className="login-notice" role="alert"><strong>Autenticação não configurada</strong><p>{configurationError}</p></div>}
+      {(error || (!configurationError && authError)) && <div className="login-notice login-error" role="alert">{error || authError}</div>}
+      {message && <div className="login-notice" role="status">{message}</div>}
+      <form onSubmit={handleSubmit}>
+        <label htmlFor="login-email">Email</label><input id="login-email" name="email" type="email" autoComplete="email" inputMode="email" placeholder="Digite seu e-mail" value={email} onChange={event=>setEmail(event.target.value)} disabled={blocked} required/>
+        <label htmlFor="login-password">Senha</label><div className="login-password"><input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Digite sua senha" value={password} onChange={event=>setPassword(event.target.value)} disabled={blocked} required/><button type="button" aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} aria-pressed={showPassword} onClick={()=>setShowPassword(value=>!value)}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
+        <button type="button" className="login-reset" onClick={()=>void handlePasswordReset()} disabled={blocked}>{recovering ? "Enviando..." : "Esqueci minha senha"}</button>
+        <button type="submit" className="login-submit" disabled={blocked}>{submitting || isLoading ? "Entrando..." : "Entrar"}</button>
+      </form>
+      {facialMode ? <div className="login-facial"><CameraCapture disabled={facialSubmitting} captureLabel="Entrar com reconhecimento facial" onCapture={handleFaceCapture}/><button type="button" className="login-secondary" onClick={()=>{setFacialMode(false);setError("");}}>Voltar ao login tradicional</button></div> : <button type="button" className="login-secondary" disabled={blocked} onClick={()=>{setFacialMode(true);setError("");}}><ShieldCheck size={18}/>Entrar com reconhecimento facial</button>}
+      <p className="login-security">Ações importantes exigem confirmação facial. A sessão segue a política de expiração por inatividade.</p>
+    </div></section><aside className="login-hero"><TopografiaStage/></aside>
+  </div></main>;
 }
