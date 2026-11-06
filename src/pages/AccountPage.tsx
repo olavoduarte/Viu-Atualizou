@@ -6,7 +6,7 @@ import {
   Save,
   UserRound,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth";
@@ -25,8 +25,10 @@ import {
 } from "../components/ui";
 import { formatDateTime } from "../utils";
 import { useTheme, type ThemePreference } from "../theme/ThemeProvider";
+import { useAppStore } from "../hooks/useAppStore";
 
 export function AccountPage() {
+  const { members } = useAppStore();
   const {
     member,
     user,
@@ -47,6 +49,7 @@ export function AccountPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
+  const emailInFlight = useRef(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [savingTheme, setSavingTheme] = useState(false);
@@ -77,21 +80,25 @@ export function AccountPage() {
 
   const saveEmail = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (emailInFlight.current) return;
+    emailInFlight.current = true;
     setSavingEmail(true);
     try {
       await revalidatePassword(emailPassword);
-      await updateEmail(email);
+      const result = await updateEmail(email);
       setEmailPassword("");
       toast.success(
-        "Solicitação enviada.",
-        "Confirme o novo endereço pelo email, se solicitado.",
+        result.pending ? "Confirmação de email pendente." : "Email atualizado.",
+        result.pending ? "Verifique o endereço atual e o novo. Confirme os links enviados pelo Supabase; seu email permanece o atual até a confirmação." : "Seu endereço de acesso foi atualizado.",
       );
+      if (result.profileRefreshFailed) toast.warning("Email aceito; perfil aguardando atualização.", "O endereço foi atualizado no serviço de autenticação. Recarregue a página para atualizar os dados do perfil.");
     } catch (error) {
       toast.error(
         "Não foi possível atualizar o email.",
         error instanceof Error ? error.message : undefined,
       );
     } finally {
+      emailInFlight.current = false;
       setSavingEmail(false);
     }
   };
@@ -155,7 +162,7 @@ export function AccountPage() {
           <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
             <Avatar
               name={member.nome}
-              src={member.foto}
+              src={members.find((item) => item.id === member.id) ? members.find((item) => item.id === member.id)!.foto : member.foto}
               size="xl"
               className="ring-4 ring-white shadow-md"
             />
@@ -244,6 +251,7 @@ export function AccountPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={saveEmail} className="space-y-5">
+              {user.new_email && user.new_email !== user.email && <p role="status" className="text-sm text-gray-500">Alteração para {user.new_email} aguardando confirmação. Verifique as caixas de entrada do endereço atual e do novo.</p>}
               <FormField label="Novo email" htmlFor="account-email" required>
                 <Input
                   id="account-email"

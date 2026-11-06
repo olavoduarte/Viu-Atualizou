@@ -15,7 +15,7 @@ export function WarningItem({ warning, member, appliedBy, onDelete }: WarningIte
   return (
     <article className="border-b border-gray-100 py-5 first:pt-0 last:border-0 last:pb-0">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-700">
           <ShieldAlert className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">

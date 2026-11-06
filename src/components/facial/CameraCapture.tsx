@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "../ui/Button";
+import { advanceAutoCapture } from "../../facial/autoCaptureGate";
 import {
   detectFaceDescriptor,
   type FaceDescriptor,
@@ -30,6 +31,7 @@ export interface CameraCaptureProps {
   onError?: (message: string) => void;
   disabled?: boolean;
   captureLabel?: string;
+  autoCapture?: boolean;
 }
 
 type TrackingState =
@@ -173,6 +175,7 @@ export function CameraCapture({
   onError,
   disabled = false,
   captureLabel = "Capturar facial",
+  autoCapture = false,
 }: CameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -183,6 +186,13 @@ export function CameraCapture({
   const lastDetectionRef = useRef(0);
   const lastVideoTimeRef = useRef(-1);
   const captureRef = useRef(onCapture);
+  const aliveRef = useRef(false);
+  const generationRef = useRef(0);
+  const busyRef = useRef(false);
+  const stableRef = useRef<{ since: number; x: number; y: number } | null>(null);
+  const autoActionRef = useRef<() => void>(() => undefined);
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
   const onErrorRef = useRef(onError);
   const [state, setState] = useState<TrackingState>("idle");
   const [error, setError] = useState("");
@@ -210,7 +220,10 @@ export function CameraCapture({
     if (canvas && context) context.clearRect(0, 0, canvas.width, canvas.height);
   }, []);
 
-  useEffect(() => () => stopCamera(), [stopCamera]);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; generationRef.current += 1; stopCamera(); };
+  }, [stopCamera]);
 
   const setCameraError = useCallback(
     (message: string) => {
@@ -223,19 +236,23 @@ export function CameraCapture({
   );
 
   const startCamera = useCallback(async () => {
+    const generation = ++generationRef.current;
+    busyRef.current = false;
+    stableRef.current = null;
     setError("");
     setState("loading");
     try {
       if (!window.isSecureContext) throw new Error("Abra o projeto em localhost ou HTTPS para usar a câmera.");
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Este navegador não oferece suporte ao acesso seguro à câmera.");
 
-      const [landmarker, stream] = await Promise.all([
-        loadLandmarker(),
-        navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false,
-        }),
-      ]);
+        });
+      if (!aliveRef.current || generation !== generationRef.current) { stream.getTracks().forEach((track) => track.stop()); return; }
+      streamRef.current = stream;
+      const landmarker = await loadLandmarker();
+      if (!aliveRef.current || generation !== generationRef.current) return;
 
       landmarkerRef.current = landmarker;
       streamRef.current = stream;
@@ -243,9 +260,11 @@ export function CameraCapture({
       if (!video) throw new Error("Prévia da câmera indisponível.");
       video.srcObject = stream;
       await video.play();
+      if (!aliveRef.current || generation !== generationRef.current) return;
       setCameraActive(true);
       setState("no-face");
     } catch (cameraError) {
+      if (!aliveRef.current || generation !== generationRef.current) return;
       setCameraError(
         cameraError instanceof Error && !(cameraError instanceof DOMException)
           ? cameraError.message
@@ -253,6 +272,8 @@ export function CameraCapture({
       );
     }
   }, [setCameraError]);
+
+  useEffect(() => { if (autoCapture) void startCamera(); }, [autoCapture, startCamera]);
 
   const renderFrame = useCallback(
     (now: number) => {
@@ -294,6 +315,12 @@ export function CameraCapture({
         else if (result.faceLandmarks.length > 1) setState("multiple");
         else if (!isFaceCentered(result.faceLandmarks[0] ?? [])) setState("aligning");
         else setState("tracking");
+        const face = result.faceLandmarks[0];
+        if (autoCapture && !busyRef.current && !disabledRef.current && result.faceLandmarks.length === 1 && isFaceCentered(face)) {
+          const gate = advanceAutoCapture(stableRef.current,now,result.faceLandmarks.length,true,face[4]);
+          stableRef.current = gate.stable;
+          if(gate.ready) autoActionRef.current();
+        } else stableRef.current = null;
       }
 
       const face = landmarksRef.current[0];
@@ -365,7 +392,7 @@ export function CameraCapture({
 
       animationRef.current = requestAnimationFrame(renderFrame);
     },
-    [cameraActive],
+    [cameraActive, autoCapture],
   );
 
   useEffect(() => {
@@ -378,6 +405,8 @@ export function CameraCapture({
   }, [cameraActive, renderFrame]);
 
   const capture = async () => {
+    if (busyRef.current || disabledRef.current || !aliveRef.current) return;
+    const generation = generationRef.current;
     const video = videoRef.current;
     const face = landmarksRef.current[0];
     if (!video || !video.videoWidth || !video.videoHeight || !face || !isFaceCentered(face)) {
@@ -387,6 +416,7 @@ export function CameraCapture({
       return;
     }
 
+    busyRef.current = true;
     setCapturing(true);
     setState("capturing");
     setError("");
@@ -408,16 +438,21 @@ export function CameraCapture({
           0.88,
         );
       });
+      if (!aliveRef.current || generation !== generationRef.current) return;
+      stopCamera();
       await captureRef.current({ image, descriptor });
     } catch (captureError) {
+      if (!aliveRef.current || generation !== generationRef.current) return;
+      stopCamera();
       const message = captureError instanceof Error ? captureError.message : "Não foi possível capturar a imagem.";
       setError(message);
       setState("error");
       onErrorRef.current?.(message);
     } finally {
-      setCapturing(false);
+      if (aliveRef.current) setCapturing(false);
     }
   };
+  autoActionRef.current = () => { void capture(); };
 
   const copy = stateCopy(state);
 
@@ -469,7 +504,7 @@ export function CameraCapture({
         {cameraActive && <div className="mt-3 h-1 overflow-hidden rounded-full bg-emerald-200/70 dark:bg-emerald-900"><div className={`h-full rounded-full bg-emerald-500 transition-[width] duration-150 ${state === "tracking" ? "w-2/3" : "w-1/4"}`} /></div>}
       </div>
 
-      <Button
+      {!autoCapture && <Button
         fullWidth
         size="lg"
         leadingIcon={cameraActive ? <Camera className="size-5" /> : <ScanFace className="size-5" />}
@@ -481,9 +516,9 @@ export function CameraCapture({
         }}
       >
         {!cameraActive ? "Ativar câmera" : capturing ? "Capturando..." : captureLabel}
-      </Button>
+      </Button>}
 
-      {cameraActive && (
+      {cameraActive && !autoCapture && (
         <button type="button" className="mx-auto flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-gray-500 transition hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white" onClick={() => { stopCamera(); setState("idle"); setError(""); }}>
           <RefreshCw className="size-4" /> Desligar câmera
         </button>

@@ -24,8 +24,8 @@ export interface CocaScheduleItem {
   id: string;
   scheduledFor: string;
   note: string;
-  memberId: string;
-  memberName: string;
+  memberId: string | null;
+  memberName: string | null;
   memberPhoto: string | null;
   past: boolean;
 }

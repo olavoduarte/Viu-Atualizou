@@ -83,7 +83,7 @@ export function RankingPage() {
                       </div>
                     </td>
                     <td className="px-5 py-4 text-right font-bold text-emerald-700">{item.totalAtualizacoes}</td>
-                    <td className="px-5 py-4 text-right font-semibold text-gray-700 sm:px-6">{item.totalAdvertencias}</td>
+                    <td className="px-5 py-4 text-right font-semibold text-red-700 sm:px-6">{item.totalAdvertencias}</td>
                   </tr>
                 ))}
               </tbody>

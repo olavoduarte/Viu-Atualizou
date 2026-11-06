@@ -192,8 +192,8 @@ export function DashboardPage() {
             </p>
           </div>
           <div className="p-5">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase text-gray-400"><ShieldAlert className="size-4" />Advertências</div>
-            <p className="mt-2 text-2xl font-bold text-gray-950">{monthlyStats.totalAdvertencias}</p>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase text-red-700"><ShieldAlert className="size-4" />Advertências</div>
+            <p className="mt-2 text-2xl font-bold text-red-700">{monthlyStats.totalAdvertencias}</p>
             <p className="truncate text-sm text-gray-500">
               {monthlyStats.membroComMaisAdvertencias
                 ? `${monthlyStats.membroComMaisAdvertencias.member.nome} tem mais no mês`

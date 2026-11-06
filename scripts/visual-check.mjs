@@ -53,7 +53,7 @@ try {
       }
       const email = page.getByLabel("Email");
       const password = page.locator("#login-password");
-      const submit = page.getByRole("button", { name: "Entrar" });
+      const submit = page.getByRole("button", { name: "Entrar", exact: true });
       if (!(await email.isVisible()) || !(await password.isVisible()) || !(await submit.isVisible())) {
         throw new Error(`${viewport.name} ${route}: formulário de login não está completamente visível.`);
       }

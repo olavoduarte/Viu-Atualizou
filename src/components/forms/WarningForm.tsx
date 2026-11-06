@@ -87,7 +87,7 @@ export function WarningForm({ members, actor, memberId, onSubmit, onCancel }: Wa
 
       <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
         {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Cancelar</Button>}
-        <Button type="submit" loading={submitting} leadingIcon={<ShieldAlert className="size-4" aria-hidden="true" />}>
+        <Button type="submit" variant="danger" loading={submitting} leadingIcon={<ShieldAlert className="size-4" aria-hidden="true" />}>
           Adicionar advertência
         </Button>
       </div>

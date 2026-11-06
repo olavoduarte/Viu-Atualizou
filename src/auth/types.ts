@@ -27,7 +27,7 @@ export interface AuthContextValue {
   refreshUser: () => Promise<void>;
   revalidatePassword: (password: string) => Promise<void>;
   updateMemberName: (name: string) => Promise<void>;
-  updateEmail: (email: string) => Promise<void>;
+  updateEmail: (email: string) => Promise<{ pending: boolean; profileRefreshFailed: boolean }>;
   updatePassword: (password: string) => Promise<void>;
   updateThemePreference: (theme: "light" | "dark") => Promise<void>;
 }

@@ -47,8 +47,12 @@ export function FaceVerificationModal({
   const [state, setState] = useState<VerificationState>("camera");
   const [error, setError] = useState("");
   const successTimerRef = useRef<number | null>(null);
+  const attemptRef = useRef(0);
+  const validatingRef = useRef(false);
 
   useEffect(() => {
+    attemptRef.current += 1;
+    validatingRef.current = false;
     if (successTimerRef.current !== null) {
       window.clearTimeout(successTimerRef.current);
       successTimerRef.current = null;
@@ -58,6 +62,7 @@ export function FaceVerificationModal({
       setError("");
     }
     return () => {
+      attemptRef.current += 1;
       if (successTimerRef.current !== null) {
         window.clearTimeout(successTimerRef.current);
         successTimerRef.current = null;
@@ -66,17 +71,23 @@ export function FaceVerificationModal({
   }, [open, request]);
 
   const handleCapture = async (capture: FaceCapture) => {
+    if (validatingRef.current) return;
+    validatingRef.current = true;
+    const attempt = attemptRef.current;
     setState("validating");
     setError("");
 
     try {
       const proof = await verifyFace(capture.descriptor, request);
+      if (attempt !== attemptRef.current) return;
       setState("success");
       successTimerRef.current = window.setTimeout(() => {
         successTimerRef.current = null;
         onVerified(proof);
       }, 650);
     } catch (verificationError) {
+      if (attempt !== attemptRef.current) return;
+      validatingRef.current = false;
       setError(
         verificationError instanceof FacialServiceError
           ? verificationError.message
@@ -122,9 +133,10 @@ export function FaceVerificationModal({
             <p>Confirmando que é você. A captura será descartada após a análise.</p>
           </div>
           <CameraCapture
-            captureLabel="Validar com facial"
+            autoCapture
             onCapture={handleCapture}
           />
+          <Button fullWidth variant="secondary" onClick={onCancel}>Cancelar</Button>
           <p className="text-center text-[11px] font-medium text-gray-400">
             Reconhecimento facial powered by Viu Liberou
           </p>
