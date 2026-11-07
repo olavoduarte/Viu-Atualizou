@@ -51,7 +51,8 @@ export function DashboardPage() {
   const recentUpdates = sortUpdatesNewest(updates).slice(0, 3);
 
   const openUpdate = (draft: Partial<UpdateDraft> = {}, title = "Nova atualização", compact = false) => {
-    setPreset(draft);
+    // Começa cada atalho com campos opcionais vazios para não reutilizar a sala anterior.
+    setPreset({ aula: "", sala: "", local: "", descricao: "", ...draft });
     setModalTitle(title);
     setCompactForm(compact);
     setModalOpen(true);

@@ -256,8 +256,11 @@ export function AppStoreProvider({ children, storage }: AppStoreProviderProps) {
   );
 
   const memberStats = useCallback(
-    (memberId: string) => getMemberStats(memberId, state.updates, state.warnings),
-    [state.updates, state.warnings],
+    (memberId: string) => {
+      const member = state.members.find((candidate) => candidate.id === memberId);
+      return getMemberStats(memberId, state.updates, state.warnings, member?.nome);
+    },
+    [state.members, state.updates, state.warnings],
   );
 
   const derived = useMemo(() => selectDerivedState(state), [state]);

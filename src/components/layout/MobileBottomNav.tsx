@@ -48,7 +48,7 @@ export function MobileBottomNav({
                   <DockTile pointer={pointer} active={isActive}><Icon
                     className={cn(
                       "size-5",
-                      isActive && "fill-emerald-50 stroke-[2.25]",
+                      isActive && "stroke-[2.25]",
                     )}
                     aria-hidden="true"
                   /></DockTile>

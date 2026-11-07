@@ -22,6 +22,22 @@ function timestamp(value: string): number {
   return toValidDate(value)?.getTime() ?? 0;
 }
 
+/**
+ * Pontuação acumulada antes do histórico atualmente armazenado no sistema.
+ * Não são registros de atividade: servem apenas como saldo inicial do ranking.
+ */
+const INITIAL_MEMBER_SCORES: Record<string, { atualizacoes: number; advertencias: number }> = {
+  "julliano autosom": { atualizacoes: 5, advertencias: 5 },
+  "olavo piloto groto": { atualizacoes: 17, advertencias: 4 },
+  "enzo movimento": { atualizacoes: 25, advertencias: 5 },
+  "vinicim minoria": { atualizacoes: 6, advertencias: 7 },
+};
+
+function initialScoreFor(memberName: string): { atualizacoes: number; advertencias: number } {
+  const key = memberName.trim().toLocaleLowerCase("pt-BR");
+  return INITIAL_MEMBER_SCORES[key] ?? { atualizacoes: 0, advertencias: 0 };
+}
+
 export function sortUpdatesNewest(updates: Update[]): Update[] {
   return [...updates].sort(
     (left, right) =>
@@ -79,13 +95,17 @@ export function getMemberStats(
   memberId: string,
   updates: Update[],
   warnings: Warning[],
+  memberName?: string,
 ): MemberStats {
   const memberUpdates = updates.filter((update) => update.membroId === memberId);
+  const initial = memberName
+    ? initialScoreFor(memberName)
+    : { atualizacoes: 0, advertencias: 0 };
   return {
     memberId,
-    totalAtualizacoes: memberUpdates.length,
+    totalAtualizacoes: initial.atualizacoes + memberUpdates.length,
     totalAdvertencias: warnings.filter((warning) => warning.membroId === memberId)
-      .length,
+      .length + initial.advertencias,
     ultimaAtualizacao: getCurrentUpdate(memberUpdates),
   };
 }
@@ -97,7 +117,7 @@ export function getRanking(
 ): RankedMember[] {
   const collator = new Intl.Collator("pt-BR", { sensitivity: "base" });
   return members
-    .map((member) => ({ ...member, ...getMemberStats(member.id, updates, warnings) }))
+    .map((member) => ({ ...member, ...getMemberStats(member.id, updates, warnings, member.nome) }))
     .sort(
       (left, right) =>
         right.totalAtualizacoes - left.totalAtualizacoes ||

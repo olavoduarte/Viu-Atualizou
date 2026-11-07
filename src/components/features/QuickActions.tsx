@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import type { UpdateDraft } from "../../types";
+import "./QuickActions.css";
 
 export interface QuickAction {
   label: string;
@@ -36,7 +37,7 @@ interface QuickActionsProps {
 
 export function QuickActions({ onSelect }: QuickActionsProps) {
   return (
-    <div className="grid grid-cols-4 gap-2 sm:grid-cols-8 sm:gap-3">
+    <div className="quick-actions grid grid-cols-4 gap-2 sm:grid-cols-8 sm:gap-3">
       {QUICK_ACTIONS.map((action) => {
         const Icon = action.icon;
         return (
@@ -46,7 +47,7 @@ export function QuickActions({ onSelect }: QuickActionsProps) {
             onClick={() => onSelect(action)}
             className="group flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-1.5 py-3 text-center shadow-sm transition hover:border-emerald-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 active:bg-gray-50"
           >
-            <span className={`flex size-9 items-center justify-center rounded-lg ${action.tone}`}>
+            <span className={`quick-action-icon flex size-9 items-center justify-center rounded-lg ${action.tone}`}>
               <Icon className="size-4.5" aria-hidden="true" />
             </span>
             <span className="w-full text-[11px] font-semibold leading-tight text-gray-700 sm:text-xs">
