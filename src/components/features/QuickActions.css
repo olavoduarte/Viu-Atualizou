@@ -1,0 +1,8 @@
+.quick-actions .quick-action-icon {
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+[data-theme="dark"] .quick-actions .quick-action-icon {
+  background-color: #27272a;
+  color: #a1a1aa;
+}

@@ -8,6 +8,15 @@ import {
 import { localIso, makeMember, makeUpdate, makeWarning } from "./fixtures";
 
 describe("derived member scores and ranking", () => {
+  it("soma a pontuação inicial ao histórico sem criar registros", () => {
+    const members = [{ id: "olavo", nome: "Olavo Piloto Groto", foto: null, createdAt: "2026-01-01" }];
+    const ranking = getRanking(members, [], []);
+
+    expect(ranking[0]).toMatchObject({
+      totalAtualizacoes: 17,
+      totalAdvertencias: 4,
+    });
+  });
   it("orders tied members by fewer warnings and then by name", () => {
     const members = [
       makeMember("zeca", "Zeca"),
