@@ -1,9 +1,9 @@
 .isel-root { container-type: inline-size; width: 100%; max-width: 900px; min-width: 0; }
-.isel-list { display: flex; width: 100%; height: 400px; overflow: hidden; border-radius: 14px; background: #18181b; }
+.isel-list { display: flex; width: 100%; height: clamp(220px, 34vw, 400px); overflow: hidden; border-radius: 14px; background: #18181b; }
 .isel-option { position: relative; display: flex; flex: 1 1 0%; min-width: 58px; overflow: hidden; padding: 0; border: 2px solid #292929; background: #18181b; color: #fff; cursor: pointer; transition: flex-grow .7s cubic-bezier(.4,0,.2,1), border-color .7s ease; }
 .isel-option[aria-checked="true"] { flex-grow: 7; border-color: #fff; }
 .isel-option:focus-visible { outline: 3px solid #fff; outline-offset: -6px; z-index: 2; }
-.isel-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.2); transition: transform .7s cubic-bezier(.4,0,.2,1); }
+.isel-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #09090b; transform: scale(1.02); transition: transform .7s cubic-bezier(.4,0,.2,1); }
 .isel-option[aria-checked="true"] .isel-image { transform: scale(1); }
 .isel-shade { position: absolute; inset: 35% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.86)); opacity: 0; transition: opacity .7s ease; }
 .isel-option[aria-checked="true"] .isel-shade { opacity: 1; }
@@ -17,5 +17,5 @@
 .isel-open { display: inline-flex; min-height: 40px; align-items: center; margin-top: 4px; padding: 4px 8px; border-radius: 8px; color: #047857; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .isel-open:hover, .isel-open:focus-visible { background: rgba(16,185,129,.12); }
 [data-theme="dark"] .isel-open { color: #7ee2ba; }
-@container (max-width: 559px) { .isel-list { flex-direction: column; height: 560px; } .isel-option { min-width: 0; min-height: 56px; } .isel-label { bottom: 6px; } .isel-option[aria-checked="true"] .isel-label { bottom: 14px; } }
+@container (max-width: 559px) { .isel-list { height: clamp(210px, 62vw, 280px); } .isel-option { min-width: 34px; } .isel-label { bottom: 6px; } .isel-option[aria-checked="true"] .isel-label { bottom: 14px; } .isel-info strong { font-size: 14px; } .isel-info span { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .isel-option, .isel-image, .isel-shade, .isel-info { transition: none; } }

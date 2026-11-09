@@ -11,7 +11,7 @@ import type { Member, Update } from "../types";
 
 const member: Member = { id: "member-1", nome: "Olavo", foto: null, createdAt: "2026-11-09T10:00:00Z" };
 const update: Update = { id: "update-1", membroId: member.id, tipo: "Aviso", aula: "", sala: "", local: "Faculdade", descricao: "Foto de hoje", dataHora: "2026-11-09T10:00:00Z", createdAt: "2026-11-09T10:00:00Z" };
-const photo: UpdatePhotoView = { id: "photo-1", updateId: update.id, memberId: member.id, storagePath: "private/full.jpg", thumbnailPath: "private/thumb.jpg", thumbnailUrl: "https://example.test/signed-thumbnail" };
+const photo: UpdatePhotoView = { id: "photo-1", updateId: update.id, memberId: member.id, storagePath: "private/full.jpg", thumbnailPath: "private/thumb.jpg", thumbnailUrl: "https://example.test/signed-thumbnail", imageUrl: "https://example.test/signed-full" };
 let container: HTMLDivElement;
 let root: Root;
 
