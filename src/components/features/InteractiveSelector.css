@@ -17,6 +17,7 @@
 .isel-open { display: inline-flex; min-height: 40px; align-items: center; margin-top: 4px; padding: 4px 8px; border-radius: 8px; color: #047857; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .isel-open:hover, .isel-open:focus-visible { background: rgba(16,185,129,.12); }
 [data-theme="dark"] .isel-open { color: #7ee2ba; }
-[data-theme="dark"] .isel-option, [data-theme="dark"] .isel-option[aria-checked="true"] { border-color: #52525b; }
+[data-theme="dark"] .isel-option { border-color: #292929; }
+[data-theme="dark"] .isel-option[aria-checked="true"] { border-color: #fff; }
 @container (max-width: 559px) { .isel-list { height: clamp(210px, 62vw, 280px); } .isel-option { min-width: 34px; } .isel-label { bottom: 6px; } .isel-option[aria-checked="true"] .isel-label { bottom: 14px; } .isel-info strong { font-size: 14px; } .isel-info span { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .isel-option, .isel-image, .isel-shade, .isel-info { transition: none; } }

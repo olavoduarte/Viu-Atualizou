@@ -5,6 +5,6 @@
 }
 
 [data-theme="dark"] .quick-actions .quick-action-icon {
-  background-color: #27272a;
-  color: #a1a1aa;
+  background-color: #27272a !important;
+  color: #a1a1aa !important;
 }
