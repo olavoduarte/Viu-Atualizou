@@ -1,18 +1,21 @@
-import { BookOpen, Clock3, MapPin, Pencil, School, Trash2 } from "lucide-react";
+import { BookOpen, Clock3, Image as ImageIcon, MapPin, Pencil, School, Trash2 } from "lucide-react";
 
 import type { Member, Update } from "../../types";
 import { formatDate, formatRelativeTime, formatTime } from "../../utils";
 import { useNow } from "../../hooks/useNow";
 import { Avatar, Badge, IconButton } from "../ui";
+import type { UpdatePhotoView } from "../../services/updatePhotoReadService";
 
 interface UpdateItemProps {
   update: Update;
   member?: Member | null;
   onEdit?: (update: Update) => void;
   onDelete?: (update: Update) => void;
+  photo?: UpdatePhotoView;
+  onViewPhoto?: (update: Update) => void;
 }
 
-export function UpdateItem({ update, member, onEdit, onDelete }: UpdateItemProps) {
+export function UpdateItem({ update, member, onEdit, onDelete, photo, onViewPhoto }: UpdateItemProps) {
   const now = useNow();
   return (
     <article className="border-b border-gray-100 py-5 first:pt-0 last:border-0 last:pb-0">
@@ -46,6 +49,7 @@ export function UpdateItem({ update, member, onEdit, onDelete }: UpdateItemProps
             {update.local && <span className="flex items-center gap-1.5"><MapPin className="size-3.5 text-gray-400" />{update.local}</span>}
             {!update.aula && !update.sala && !update.local && !update.descricao && <span className="flex items-center gap-1.5"><Clock3 className="size-3.5" />Atualização rápida</span>}
           </div>
+          {photo?.updateId === update.id && photo.memberId === update.membroId && onViewPhoto && <button type="button" onClick={() => onViewPhoto(update)} className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-500"><ImageIcon className="size-4" aria-hidden="true" />Ver foto</button>}
         </div>
       </div>
     </article>

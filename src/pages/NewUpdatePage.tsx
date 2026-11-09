@@ -7,7 +7,7 @@ import { PageHeader } from "../components/layout";
 import { Avatar, Badge, Card, CardContent, CardHeader, CardTitle, useToast } from "../components/ui";
 import { FaceVerificationCancelledError, useFaceVerification } from "../facial";
 import { useAppStore } from "../hooks/useAppStore";
-import { createUpdateRequest } from "../services/operationService";
+import { publishUpdate } from "../services/publishUpdateService";
 import { formatRelativeTime } from "../utils";
 
 export function NewUpdatePage() {
@@ -36,10 +36,8 @@ export function NewUpdatePage() {
                 member={member}
                 onCancel={() => navigate(-1)}
                 onSubmit={async (values) => {
-                  const request = createUpdateRequest(values);
                   try {
-                    const proof = await requireFaceVerification(request);
-                    await performVerifiedOperation(request, proof);
+                    await publishUpdate(values, requireFaceVerification, performVerifiedOperation);
                     toast.success("Atualização publicada com sucesso.");
                     navigate("/");
                   } catch (operationError) {

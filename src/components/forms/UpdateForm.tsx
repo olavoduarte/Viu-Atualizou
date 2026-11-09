@@ -3,6 +3,8 @@ import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 
 import { UPDATE_TYPES, type Member, type Update, type UpdateDraft } from "../../types";
 import { Avatar } from "../ui/Avatar";
+import { MomentPhotoPicker } from "../features/MomentPhotoPicker";
+import type { MomentPhoto } from "../../utils/momentPhoto";
 import { Button } from "../ui/Button";
 import { Field, Select, Textarea, TextInput } from "./FormControls";
 
@@ -18,7 +20,7 @@ function nowForInput(): string {
   return toDatetimeLocal(new Date().toISOString());
 }
 
-export type UpdateFormValues = Omit<UpdateDraft, "dataHora"> & { dataHora: string };
+export type UpdateFormValues = Omit<UpdateDraft, "dataHora"> & { dataHora: string; photo?: MomentPhoto | null };
 
 interface UpdateFormProps {
   member: Pick<Member, "id" | "nome" | "foto">;
@@ -55,6 +57,8 @@ export function UpdateForm({
   const [values, setValues] = useState(defaults);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [photo, setPhoto] = useState<MomentPhoto | null>(null);
+  const [photoProcessing, setPhotoProcessing] = useState(false);
 
   useEffect(() => setValues(defaults), [defaults]);
 
@@ -69,6 +73,7 @@ export function UpdateForm({
     try {
       await onSubmit({
         ...values,
+        photo: update ? null : photo,
         dataHora: new Date(values.dataHora).toISOString(),
       });
     } catch (submitError) {
@@ -158,6 +163,8 @@ export function UpdateForm({
         />
       </Field>
 
+      {!update && <MomentPhotoPicker onChange={setPhoto} onProcessingChange={setPhotoProcessing} />}
+
       {!compact && (
         <Field label="Data e horário" htmlFor={`${formId}-date`}>
           <TextInput
@@ -185,6 +192,7 @@ export function UpdateForm({
         )}
         <Button
           type="submit"
+          disabled={photoProcessing}
           loading={submitting}
           leadingIcon={<Check className="size-4" aria-hidden="true" />}
           className="sm:min-w-44"

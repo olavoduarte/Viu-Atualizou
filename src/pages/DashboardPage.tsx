@@ -14,21 +14,24 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
-import { CurrentStatusCard, LegacyMigrationCard, QuickActions, RankingCard, UpdateItem, type QuickAction } from "../components/features";
+import { CurrentStatusCard, LegacyMigrationCard, QuickActions, RankingCard, UpdateItem, UpdatePhotoViewer, type QuickAction } from "../components/features";
+import { InteractiveSelector, type SelectorOption } from "../components/features/InteractiveSelector";
 import { UpdateForm } from "../components/forms/UpdateForm";
 import { PageHeader } from "../components/layout";
 import { Badge, Button, Card, CardContent, EmptyState, Modal, useToast } from "../components/ui";
 import { FaceVerificationCancelledError, useFaceVerification } from "../facial";
 import { useAppStore } from "../hooks/useAppStore";
 import { useNow } from "../hooks/useNow";
-import { createUpdateRequest } from "../services/operationService";
-import type { UpdateDraft } from "../types";
+import { publishUpdate } from "../services/publishUpdateService";
+import type { Update, UpdateDraft } from "../types";
 import { copyToClipboard, formatDateTime, formatRankingForClipboard, formatStatusForClipboard, sortUpdatesNewest, toLocalDateKey } from "../utils";
 
 export function DashboardPage() {
   const {
     members,
     updates,
+    photosByUpdate,
+    photoError,
     currentSnapshot,
     roomHistory,
     ranking,
@@ -42,6 +45,7 @@ export function DashboardPage() {
   const [preset, setPreset] = useState<Partial<UpdateDraft>>({});
   const [modalTitle, setModalTitle] = useState("Nova atualização");
   const [compactForm, setCompactForm] = useState(false);
+  const [viewingPhotoUpdateId, setViewingPhotoUpdateId] = useState<string | null>(null);
   const now = useNow(60_000);
   const todayKey = toLocalDateKey(now);
   const todayRoomHistory = roomHistory.filter((entry) => toLocalDateKey(entry.dataHora) === todayKey);
@@ -49,6 +53,15 @@ export function DashboardPage() {
 
   const currentMember = members.find((member) => member.id === currentSnapshot.update?.membroId);
   const recentUpdates = sortUpdatesNewest(updates).slice(0, 3);
+  const photoUpdates = sortUpdatesNewest(updates).filter((update) => Boolean(photosByUpdate[update.id])).slice(0, 5);
+  const galleryOptions: SelectorOption[] = photoUpdates.map((update) => ({
+    id: update.id,
+    title: members.find((person) => person.id === update.membroId)?.nome ?? "Membro do grupo",
+    description: update.descricao || update.tipo,
+    meta: `${formatDateTime(update.dataHora)}${update.local ? ` · ${update.local}` : ""}`,
+    image: photosByUpdate[update.id].thumbnailUrl,
+  }));
+  const viewingUpdate: Update | null = updates.find((update) => update.id === viewingPhotoUpdateId) ?? null;
 
   const openUpdate = (draft: Partial<UpdateDraft> = {}, title = "Nova atualização", compact = false) => {
     // Começa cada atalho com campos opcionais vazios para não reutilizar a sala anterior.
@@ -111,12 +124,21 @@ export function DashboardPage() {
       <LegacyMigrationCard />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.75fr)]">
-        <CurrentStatusCard
-          snapshot={currentSnapshot}
-          member={currentMember}
-          onNewUpdate={() => openUpdate()}
-          onCopy={handleCopyStatus}
-        />
+        <div className="min-w-0 space-y-5">
+          <CurrentStatusCard
+            snapshot={currentSnapshot}
+            member={currentMember}
+            photo={currentSnapshot.update ? photosByUpdate[currentSnapshot.update.id] : undefined}
+            onViewPhoto={() => setViewingPhotoUpdateId(currentSnapshot.update?.id ?? null)}
+            onNewUpdate={() => openUpdate()}
+            onCopy={handleCopyStatus}
+          />
+          {galleryOptions.length > 0 && <section aria-labelledby="moments-title" className="min-w-0">
+            <h2 id="moments-title" className="mb-3 text-lg font-bold text-gray-950">Momentos do grupo</h2>
+            <InteractiveSelector options={galleryOptions} onOpen={setViewingPhotoUpdateId} />
+          </section>}
+          {photoError && <p role="alert" className="text-sm text-red-600">{photoError}</p>}
+        </div>
 
         <Card className="overflow-hidden shadow-soft">
           <div className="border-b border-gray-100 px-5 py-4 sm:px-6">
@@ -242,13 +264,15 @@ export function DashboardPage() {
         <Card>
           <CardContent>
             {recentUpdates.length ? recentUpdates.map((update) => (
-              <UpdateItem key={update.id} update={update} member={members.find((member) => member.id === update.membroId)} />
+              <UpdateItem key={update.id} update={update} member={members.find((member) => member.id === update.membroId)} photo={photosByUpdate[update.id]} onViewPhoto={(selected) => setViewingPhotoUpdateId(selected.id)} />
             )) : (
               <EmptyState icon={History} title="Nenhuma atualização ainda" description="O grupo ainda não tem atividade registrada." action={<Button leadingIcon={<Plus className="size-4" />} onClick={() => openUpdate()}>Criar atualização</Button>} />
             )}
           </CardContent>
         </Card>
       </section>
+
+      {viewingUpdate && <UpdatePhotoViewer photo={photosByUpdate[viewingUpdate.id] ?? null} update={viewingUpdate} member={members.find((person) => person.id === viewingUpdate.membroId)} onClose={() => setViewingPhotoUpdateId(null)} />}
 
       <Modal
         open={modalOpen}
@@ -265,10 +289,8 @@ export function DashboardPage() {
             compact={compactForm}
             onCancel={() => setModalOpen(false)}
             onSubmit={async (values) => {
-              const request = createUpdateRequest(values);
               try {
-                const proof = await requireFaceVerification(request);
-                await performVerifiedOperation(request, proof);
+                await publishUpdate(values, requireFaceVerification, performVerifiedOperation);
                 setModalOpen(false);
                 toast.success("Atualização publicada com sucesso.");
               } catch (operationError) {

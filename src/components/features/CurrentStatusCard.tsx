@@ -3,6 +3,7 @@ import {
   Clock3,
   Copy,
   MapPin,
+  Image as ImageIcon,
   Plus,
   Radio,
   School,
@@ -13,12 +14,15 @@ import type { CurrentSnapshot, Member } from "../../types";
 import { formatDateTime, formatRelativeTime } from "../../utils";
 import { useNow } from "../../hooks/useNow";
 import { Avatar, Badge, Button, Card, CardContent, cn } from "../ui";
+import type { UpdatePhotoView } from "../../services/updatePhotoReadService";
 
 interface CurrentStatusCardProps {
   snapshot: CurrentSnapshot;
   member?: Member | null;
   onNewUpdate: () => void;
   onCopy: () => void;
+  photo?: UpdatePhotoView;
+  onViewPhoto?: () => void;
 }
 
 function StatusField({
@@ -45,7 +49,7 @@ function StatusField({
   );
 }
 
-export function CurrentStatusCard({ snapshot, member, onNewUpdate, onCopy }: CurrentStatusCardProps) {
+export function CurrentStatusCard({ snapshot, member, onNewUpdate, onCopy, photo, onViewPhoto }: CurrentStatusCardProps) {
   const now = useNow();
   const update = snapshot.update;
 
@@ -87,6 +91,11 @@ export function CurrentStatusCard({ snapshot, member, onNewUpdate, onCopy }: Cur
               <StatusField icon={<School className="size-3.5" />} label="Sala atual" value={snapshot.sala} accent />
               <StatusField icon={<MapPin className="size-3.5" />} label="Local" value={snapshot.local} />
             </div>
+
+            {photo && photo.updateId === update.id && photo.memberId === update.membroId && onViewPhoto && <button type="button" onClick={onViewPhoto} className="group relative flex w-full overflow-hidden rounded-lg bg-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500" aria-label="Ampliar foto da atualização atual">
+              <img src={photo.thumbnailUrl} alt="Foto da atualização atual" className="aspect-[4/3] max-h-80 w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
+              <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-gray-950/75 px-3 py-2 text-xs font-semibold text-white"><ImageIcon className="size-4" aria-hidden="true" />Ampliar foto</span>
+            </button>}
 
             <div className="flex flex-col gap-4 rounded-lg bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3">
