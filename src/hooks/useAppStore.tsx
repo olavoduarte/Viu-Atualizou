@@ -14,6 +14,8 @@ import { createInitialState } from "../data/initialData";
 import { getBrowserStorage, loadAppState, type StorageLike } from "../data/storage";
 import { getSupabaseClient } from "../lib/supabase";
 import { executeVerifiedOperation } from "../services/operationService";
+import { runUpdatePhotoCleanup } from "../services/updatePhotoCleanupService";
+import { loadUpdatePhotos, type UpdatePhotoView } from "../services/updatePhotoReadService";
 import type {
   AppState,
   CurrentSnapshot,
@@ -68,6 +70,8 @@ export interface AppStoreContextValue {
   state: AppState;
   members: Member[];
   updates: Update[];
+  photosByUpdate: Record<string, UpdatePhotoView>;
+  photoError: string | null;
   warnings: Warning[];
   currentUpdate: Update | null;
   currentSnapshot: CurrentSnapshot;
@@ -153,12 +157,20 @@ export function AppStoreProvider({ children, storage }: AppStoreProviderProps) {
 
   const legacyState = legacyStateRef.current;
   const [state, setState] = useState<AppState>(() => createInitialState());
+  const [photosByUpdate, setPhotosByUpdate] = useState<Record<string, UpdatePhotoView>>({});
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const refreshSequence = useRef(0);
+  const photosSignedAt = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    const sequence = ++refreshSequence.current;
     if (!isAuthenticated) {
       setState(createInitialState());
+      setPhotosByUpdate({});
+      setPhotoError(null);
+      photosSignedAt.current = 0;
       setIsLoading(false);
       setError(null);
       return;
@@ -199,11 +211,26 @@ export function AppStoreProvider({ children, storage }: AppStoreProviderProps) {
       throw new Error(firstError.message);
     }
 
-    setState({
+    const nextState = {
       members: ((membersResult.data ?? []) as MemberRow[]).map(mapMember),
       updates: ((updatesResult.data ?? []) as UpdateRow[]).map(mapUpdate),
       warnings: ((warningsResult.data ?? []) as WarningRow[]).map(mapWarning),
-    });
+    };
+    if (sequence !== refreshSequence.current) return;
+    setState(nextState);
+    try {
+      const photos = await loadUpdatePhotos(nextState.updates);
+      if (sequence === refreshSequence.current) {
+        setPhotosByUpdate(photos);
+        setPhotoError(null);
+        photosSignedAt.current = Date.now();
+      }
+    } catch {
+      if (sequence === refreshSequence.current) {
+        setPhotosByUpdate({});
+        setPhotoError("As fotografias não puderam ser carregadas. Atualize a página para tentar novamente.");
+      }
+    }
     setError(null);
     setIsLoading(false);
   }, [isAuthenticated]);
@@ -212,6 +239,34 @@ export function AppStoreProvider({ children, storage }: AppStoreProviderProps) {
     if (authLoading) return;
     void refresh().catch(() => undefined);
   }, [authLoading, refresh]);
+
+  useEffect(() => {
+    if (!isAuthenticated || storage) return;
+    // Retry inactivated files after connectivity returns; cron provides an offline backup.
+    const retry = () => void runUpdatePhotoCleanup().catch(() => undefined);
+    retry();
+    const timer = window.setInterval(retry, 5 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [isAuthenticated, storage]);
+
+  useEffect(() => {
+    if (!isAuthenticated || state.updates.length === 0) return;
+    // Signed URLs expire after an hour; refresh them before they become stale.
+    let active = true;
+    const renew = () => {
+      void loadUpdatePhotos(state.updates).then((photos) => {
+        if (active) { setPhotosByUpdate(photos); setPhotoError(null); photosSignedAt.current = Date.now(); }
+      }).catch(() => {
+        if (active) setPhotoError("As fotografias não puderam ser atualizadas. Atualize a página para tentar novamente.");
+      });
+    };
+    const timer = window.setInterval(renew, 45 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - photosSignedAt.current >= 45 * 60 * 1000) renew();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [isAuthenticated, state.updates]);
 
   useEffect(() => {
     if (!isAuthenticated || storage) return undefined;
@@ -274,6 +329,8 @@ export function AppStoreProvider({ children, storage }: AppStoreProviderProps) {
       state,
       members: state.members,
       updates: state.updates,
+      photosByUpdate,
+      photoError,
       warnings: state.warnings,
       ...derived,
       currentRoom: derived.currentSnapshot.sala,
@@ -292,6 +349,8 @@ export function AppStoreProvider({ children, storage }: AppStoreProviderProps) {
       isLoading,
       legacyState,
       memberStats,
+      photosByUpdate,
+      photoError,
       performVerifiedOperation,
       refresh,
       state,

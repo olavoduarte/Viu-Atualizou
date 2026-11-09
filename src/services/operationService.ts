@@ -26,7 +26,7 @@ function text(value?: string): string {
   return value?.trim() ?? "";
 }
 
-export function createUpdateRequest(draft: UpdateDraft): FaceVerificationRequest {
+export function createUpdateRequest(draft: UpdateDraft, photoId?: string): FaceVerificationRequest {
   return {
     action: "CREATE_UPDATE",
     payload: {
@@ -36,6 +36,7 @@ export function createUpdateRequest(draft: UpdateDraft): FaceVerificationRequest
       local: text(draft.local),
       descricao: text(draft.descricao),
       dataHora: normalizeDateTime(draft.dataHora),
+      ...(photoId ? { photoId } : {}),
     },
   };
 }

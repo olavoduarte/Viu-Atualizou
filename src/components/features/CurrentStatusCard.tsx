@@ -13,12 +13,15 @@ import type { CurrentSnapshot, Member } from "../../types";
 import { formatDateTime, formatRelativeTime } from "../../utils";
 import { useNow } from "../../hooks/useNow";
 import { Avatar, Badge, Button, Card, CardContent, cn } from "../ui";
+import type { UpdatePhotoView } from "../../services/updatePhotoReadService";
 
 interface CurrentStatusCardProps {
   snapshot: CurrentSnapshot;
   member?: Member | null;
   onNewUpdate: () => void;
   onCopy: () => void;
+  photo?: UpdatePhotoView;
+  onViewPhoto?: () => void;
 }
 
 function StatusField({
@@ -45,7 +48,7 @@ function StatusField({
   );
 }
 
-export function CurrentStatusCard({ snapshot, member, onNewUpdate, onCopy }: CurrentStatusCardProps) {
+export function CurrentStatusCard({ snapshot, member, onNewUpdate, onCopy, photo, onViewPhoto }: CurrentStatusCardProps) {
   const now = useNow();
   const update = snapshot.update;
 
@@ -72,20 +75,26 @@ export function CurrentStatusCard({ snapshot, member, onNewUpdate, onCopy }: Cur
       <CardContent className="space-y-6">
         {update ? (
           <>
-            <div>
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
-                <Radio className="size-4" aria-hidden="true" />
-                {update.tipo}
-              </div>
-              <h2 className="mt-2 text-2xl font-bold leading-tight text-gray-950 sm:text-3xl">
-                {update.descricao || snapshot.aula || snapshot.local || update.tipo}
-              </h2>
-            </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_clamp(112px,30vw,220px)] items-start gap-4 sm:grid-cols-[minmax(0,1fr)_200px] sm:gap-6">
+              <div className={cn("min-w-0", !(photo && photo.updateId === update.id && photo.memberId === update.membroId && onViewPhoto) && "col-span-2")}>
+                <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
+                  <Radio className="size-4" aria-hidden="true" />
+                  {update.tipo}
+                </div>
+                <h2 className="mt-2 break-words text-2xl font-bold leading-tight text-gray-950 sm:text-3xl">
+                  {update.descricao || snapshot.aula || snapshot.local || update.tipo}
+                </h2>
 
-            <div className="grid gap-5 sm:grid-cols-3">
-              <StatusField icon={<BookOpen className="size-3.5" />} label="Aula" value={snapshot.aula} />
-              <StatusField icon={<School className="size-3.5" />} label="Sala atual" value={snapshot.sala} accent />
-              <StatusField icon={<MapPin className="size-3.5" />} label="Local" value={snapshot.local} />
+                <div className="mt-6 grid gap-4 sm:grid-cols-3">
+                  <StatusField icon={<BookOpen className="size-3.5" />} label="Aula" value={snapshot.aula} />
+                  <StatusField icon={<School className="size-3.5" />} label="Sala atual" value={snapshot.sala} accent />
+                  <StatusField icon={<MapPin className="size-3.5" />} label="Local" value={snapshot.local} />
+                </div>
+              </div>
+
+              {photo && photo.updateId === update.id && photo.memberId === update.membroId && onViewPhoto && <button type="button" onClick={onViewPhoto} className="group col-start-2 row-start-1 aspect-square w-full overflow-hidden rounded-xl bg-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500" aria-label="Ampliar foto da atualização atual" title="Ampliar foto">
+                <img src={photo.imageUrl} alt="Foto da atualização atual" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+              </button>}
             </div>
 
             <div className="flex flex-col gap-4 rounded-lg bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">

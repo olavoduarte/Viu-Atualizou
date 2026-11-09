@@ -26,6 +26,7 @@ export function LoginPage() {
     isAuthenticated,
     isLoading,
     signIn,
+    refreshUser,
     resetPassword,
     authError,
     configurationError,
@@ -99,7 +100,7 @@ export function LoginPage() {
 
   const handleFaceCapture = async (capture: FaceCapture) => {
     setFacialSubmitting(true); setError(""); setMessage("");
-    try { await faceLogin(capture.descriptor); navigate(destination === "/login" ? "/" : destination, { replace: true }); }
+    try { await faceLogin(capture.descriptor); await refreshUser(); navigate(destination === "/login" ? "/" : destination, { replace: true }); }
     catch (faceError) {
       setError(faceError instanceof FacialServiceError && faceError.code === "FACE_NOT_RECOGNIZED" ? "Não foi possível reconhecer o usuário. Tente novamente." : faceError instanceof Error ? faceError.message : "Não foi possível reconhecer o usuário. Tente novamente.");
     } finally { setFacialSubmitting(false); }

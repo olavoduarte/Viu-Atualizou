@@ -72,6 +72,13 @@ async function equalSecret(left: string, right: string): Promise<boolean> {
   return different === 0;
 }
 
+/** For a server-to-server function that disables gateway JWT verification. */
+export async function isServiceRoleRequest(request: Request): Promise<boolean> {
+  const authorization = request.headers.get("authorization") ?? "";
+  const match = /^Bearer\s+(.+)$/i.exec(authorization);
+  return Boolean(match?.[1] && await equalSecret(match[1].trim(), requiredSecret("SUPABASE_SERVICE_ROLE_KEY")));
+}
+
 export async function authenticateUser(
   request: Request,
 ): Promise<AuthenticatedUser> {

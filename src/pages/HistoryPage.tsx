@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
-import { UpdateItem } from "../components/features";
+import { UpdateItem, UpdatePhotoViewer } from "../components/features";
 import { Field, Select, TextInput } from "../components/forms/FormControls";
 import { UpdateForm } from "../components/forms/UpdateForm";
 import { PageHeader } from "../components/layout";
@@ -11,13 +11,14 @@ import { Button, Card, CardContent, ConfirmDialog, EmptyState, Modal, useToast }
 import { FaceVerificationCancelledError, useFaceVerification } from "../facial";
 import { useAppStore } from "../hooks/useAppStore";
 import { deleteUpdateRequest, updateUpdateRequest } from "../services/operationService";
+import { runUpdatePhotoCleanup } from "../services/updatePhotoCleanupService";
 import { UPDATE_TYPES, type Update, type UpdateFilters } from "../types";
 import { filterUpdates } from "../utils";
 
 const EMPTY_FILTERS: UpdateFilters = {};
 
 export function HistoryPage() {
-  const { members, updates, performVerifiedOperation } = useAppStore();
+  const { members, updates, photosByUpdate, photoError, performVerifiedOperation } = useAppStore();
   const { member } = useAuth();
   const { requireFaceVerification } = useFaceVerification();
   const navigate = useNavigate();
@@ -25,6 +26,8 @@ export function HistoryPage() {
   const [filters, setFilters] = useState<UpdateFilters>(EMPTY_FILTERS);
   const [editing, setEditing] = useState<Update | null>(null);
   const [deleting, setDeleting] = useState<Update | null>(null);
+  const [viewingPhotoUpdateId, setViewingPhotoUpdateId] = useState<string | null>(null);
+  const viewingUpdate = updates.find((update) => update.id === viewingPhotoUpdateId) ?? null;
 
   const filteredUpdates = useMemo(
     () => filterUpdates(updates, filters, members),
@@ -47,6 +50,8 @@ export function HistoryPage() {
           </Button>
         }
       />
+
+      {photoError && <p role="alert" className="text-sm text-red-600">{photoError}</p>}
 
       <Card>
         <CardContent className="space-y-4">
@@ -97,6 +102,8 @@ export function HistoryPage() {
                 key={update.id}
                 update={update}
                 member={members.find((member) => member.id === update.membroId)}
+                photo={photosByUpdate[update.id]}
+                onViewPhoto={(selected) => setViewingPhotoUpdateId(selected.id)}
                 onEdit={setEditing}
                 onDelete={setDeleting}
               />
@@ -111,6 +118,8 @@ export function HistoryPage() {
           )}
         </CardContent>
       </Card>
+
+      {viewingUpdate && <UpdatePhotoViewer photo={photosByUpdate[viewingUpdate.id] ?? null} update={viewingUpdate} member={members.find((person) => person.id === viewingUpdate.membroId)} onClose={() => setViewingPhotoUpdateId(null)} />}
 
       <Modal open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)} title="Editar atualização" description="A edição não adiciona um novo ponto de ATT." size="lg">
         {editing && (
@@ -147,7 +156,13 @@ export function HistoryPage() {
             const proof = await requireFaceVerification(request);
             await performVerifiedOperation(request, proof);
             setDeleting(null);
-            toast.success("Atualização removida.");
+            try {
+              const cleanup = await runUpdatePhotoCleanup();
+              if (cleanup.failed > 0) toast.warning("Atualização removida. A limpeza da foto será repetida automaticamente.");
+              else toast.success("Atualização removida.");
+            } catch {
+              toast.warning("Atualização removida. A limpeza da foto será repetida automaticamente.");
+            }
           } catch (operationError) {
             if (operationError instanceof FaceVerificationCancelledError) return;
             toast.error(
