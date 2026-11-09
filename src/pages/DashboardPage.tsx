@@ -56,10 +56,11 @@ export function DashboardPage() {
   const photoUpdates = sortUpdatesNewest(updates).filter((update) => Boolean(photosByUpdate[update.id])).slice(0, 5);
   const galleryOptions: SelectorOption[] = photoUpdates.map((update) => ({
     id: update.id,
-    title: members.find((person) => person.id === update.membroId)?.nome ?? "Membro do grupo",
-    description: update.descricao || update.tipo,
+    title: update.descricao || update.tipo,
+    description: members.find((person) => person.id === update.membroId)?.nome ?? "Membro do grupo",
     meta: `${formatDateTime(update.dataHora)}${update.local ? ` · ${update.local}` : ""}`,
     image: photosByUpdate[update.id].imageUrl,
+    type: update.tipo,
   }));
   const viewingUpdate: Update | null = updates.find((update) => update.id === viewingPhotoUpdateId) ?? null;
 

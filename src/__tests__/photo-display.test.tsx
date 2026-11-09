@@ -54,8 +54,8 @@ describe("visualização de fotos vinculadas", () => {
   it("permite seleção por teclado e abre apenas a foto escolhida", async () => {
     const open = vi.fn();
     const options = [
-      { id: "first", title: "Primeira", image: "data:image/png;base64,AA==", meta: "Hoje" },
-      { id: "second", title: "Segunda", image: "data:image/png;base64,AA==", meta: "Ontem" },
+      { id: "first", title: "Primeira", image: "data:image/png;base64,AA==", meta: "Hoje", type: "Aviso" as const },
+      { id: "second", title: "Segunda", image: "data:image/png;base64,AA==", meta: "Ontem", type: "Aula" as const },
     ];
     await act(async () => root.render(<InteractiveSelector options={options} onOpen={open} />));
     const group = container.querySelector('[role="radiogroup"]')!;
@@ -68,7 +68,7 @@ describe("visualização de fotos vinculadas", () => {
 
   it("limita a galeria a cinco opções e pausa a rotação durante o foco", async () => {
     vi.useFakeTimers();
-    const options = Array.from({ length: 5 }, (_, index) => ({ id: String(index), title: `Foto ${index}`, image: "data:image/png;base64,AA==", meta: "Hoje" }));
+    const options = Array.from({ length: 5 }, (_, index) => ({ id: String(index), title: `Foto ${index}`, image: "data:image/png;base64,AA==", meta: "Hoje", type: "Aviso" as const }));
     await act(async () => root.render(<InteractiveSelector options={options} onOpen={() => {}} />));
     const radios = container.querySelectorAll('[role="radio"]');
     expect(radios).toHaveLength(5);

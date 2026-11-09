@@ -3,7 +3,7 @@
 .isel-option { position: relative; display: flex; flex: 1 1 0%; min-width: 58px; overflow: hidden; padding: 0; border: 2px solid #292929; background: #18181b; color: #fff; cursor: pointer; transition: flex-grow .7s cubic-bezier(.4,0,.2,1), border-color .7s ease; }
 .isel-option[aria-checked="true"] { flex-grow: 7; border-color: #fff; }
 .isel-option:focus-visible { outline: 3px solid #fff; outline-offset: -6px; z-index: 2; }
-.isel-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #09090b; transform: scale(1.02); transition: transform .7s cubic-bezier(.4,0,.2,1); }
+.isel-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; background: #09090b; transform: scale(1); transition: transform .7s cubic-bezier(.4,0,.2,1); }
 .isel-option[aria-checked="true"] .isel-image { transform: scale(1); }
 .isel-shade { position: absolute; inset: 35% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.86)); opacity: 0; transition: opacity .7s ease; }
 .isel-option[aria-checked="true"] .isel-shade { opacity: 1; }
