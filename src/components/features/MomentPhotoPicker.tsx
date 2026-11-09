@@ -54,9 +54,7 @@ export function MomentPhotoPicker({ onChange, onProcessingChange }: Props) {
   return <fieldset className="space-y-3" disabled={processing}>
     <legend className="text-sm font-semibold">Foto do momento <span className="font-normal">(opcional)</span></legend>
     <div className="flex flex-wrap gap-2">
-      <label htmlFor={`${id}-camera`} className="cursor-pointer rounded-lg border border-gray-200 px-3 py-2 text-sm">Tirar foto</label>
-      <input id={`${id}-camera`} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={select} />
-      <label htmlFor={`${id}-gallery`} className="cursor-pointer rounded-lg border border-gray-200 px-3 py-2 text-sm">Escolher da galeria</label>
+      <label htmlFor={`${id}-gallery`} className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold transition hover:border-emerald-300 hover:bg-emerald-50">Adicionar foto</label>
       <input id={`${id}-gallery`} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={select} />
     </div>
     {processing && <p role="status" className="text-sm">Preparando foto...</p>}

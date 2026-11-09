@@ -33,7 +33,7 @@ describe("visualização de fotos vinculadas", () => {
     const snapshot = { update, aula: "", sala: "", local: update.local };
     const withPhoto = renderToStaticMarkup(<CurrentStatusCard snapshot={snapshot} member={member} photo={photo} onViewPhoto={() => {}} onNewUpdate={() => {}} onCopy={() => {}} />);
     expect(withPhoto).toContain("Ampliar foto");
-    expect(withPhoto).toContain(photo.thumbnailUrl);
+    expect(withPhoto).toContain(photo.imageUrl);
     const wrong = renderToStaticMarkup(<CurrentStatusCard snapshot={snapshot} member={member} photo={{ ...photo, updateId: "another" }} onViewPhoto={() => {}} onNewUpdate={() => {}} onCopy={() => {}} />);
     expect(wrong).not.toContain("Ampliar foto");
   });

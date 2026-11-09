@@ -3,7 +3,6 @@ import {
   Clock3,
   Copy,
   MapPin,
-  Image as ImageIcon,
   Plus,
   Radio,
   School,
@@ -92,9 +91,8 @@ export function CurrentStatusCard({ snapshot, member, onNewUpdate, onCopy, photo
               <StatusField icon={<MapPin className="size-3.5" />} label="Local" value={snapshot.local} />
             </div>
 
-            {photo && photo.updateId === update.id && photo.memberId === update.membroId && onViewPhoto && <button type="button" onClick={onViewPhoto} className="group relative flex w-full overflow-hidden rounded-lg bg-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500" aria-label="Ampliar foto da atualização atual">
-              <img src={photo.thumbnailUrl} alt="Foto da atualização atual" className="aspect-[4/3] max-h-80 w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]" />
-              <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-gray-950/75 px-3 py-2 text-xs font-semibold text-white"><ImageIcon className="size-4" aria-hidden="true" />Ampliar foto</span>
+            {photo && photo.updateId === update.id && photo.memberId === update.membroId && onViewPhoto && <button type="button" onClick={onViewPhoto} className="group mx-auto block aspect-square w-full max-w-[220px] overflow-hidden rounded-xl bg-gray-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 sm:max-w-[280px]" aria-label="Ampliar foto da atualização atual" title="Ampliar foto">
+              <img src={photo.imageUrl} alt="Foto da atualização atual" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
             </button>}
 
             <div className="flex flex-col gap-4 rounded-lg bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
