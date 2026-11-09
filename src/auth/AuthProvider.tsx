@@ -143,7 +143,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     try {
       // Create the server-side inactivity record before the profile SELECT RLS check.
-      await requireClient().rpc("touch_session_activity");
+      const { data: sessionActive, error: activityError } = await requireClient().rpc("touch_session_activity");
+      if (activityError) throw new Error("Não foi possível validar sua sessão. Tente novamente.");
+      if (sessionActive === false) throw new Error("Sua sessão expirou por inatividade. Entre novamente.");
       const nextMember = await fetchMember(requireClient(), nextUser);
       if (requestId === requestIdRef.current) {
         setMember(nextMember);

@@ -1,4 +1,6 @@
 .quick-actions .quick-action-icon {
+  background-color: #f3f4f6 !important;
+  color: #4b5563 !important;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
