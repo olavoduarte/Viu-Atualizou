@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  CircleDollarSign,
   GripVertical,
   History,
   Plus,
@@ -33,6 +32,16 @@ import { executeCocaOperation, getCocaDashboard, type CocaDashboard, type CocaSc
 import type { FaceVerificationRequest } from "../types";
 import { CocaCalendarAvatar } from "../components/features/CocaCalendarAvatar";
 import { forecastCocaMember } from "../utils/cocaCalendar";
+
+function MoneyBillIcon({ className }: { className?: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 64 38" fill="none" className={className}>
+    <rect x="2" y="2" width="60" height="34" rx="4" fill="currentColor" />
+    <rect x="6" y="6" width="52" height="26" rx="2" className="fill-lime-100" />
+    <path d="M7 13c4 0 6-2 6-6m38 0c0 4 2 6 6 6M7 25c4 0 6 2 6 6m38 0c0-4 2-6 6-6" stroke="currentColor" strokeWidth="2.5" />
+    <circle cx="32" cy="19" r="9" fill="currentColor" />
+    <path d="M34.8 15.5c-.7-.7-1.6-1-2.8-1-1.8 0-3 1-3 2.3 0 3.5 6 1.5 6 4.8 0 1.4-1.2 2.4-3.1 2.4-1.2 0-2.4-.4-3.3-1.3M32 12.8v12.4" stroke="#ecfccb" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>;
+}
 
 function localDateTimeValue(date = new Date()): string {
   const offset = date.getTimezoneOffset() * 60000;
@@ -244,7 +253,7 @@ export function CocaPage() {
                   const forecast = day && dashboard ? forecastCocaMember(date, today, dashboard.order, dashboard.currentPosition, dashboard.schedule) : null;
                   const person = forecast ? members.find((member) => member.id === forecast.memberId) : null;
                   const statusClass = payment
-                    ? "border-2 border-lime-500 bg-lime-100 text-lime-950 shadow-sm"
+                    ? "border-2 border-emerald-600 bg-emerald-100 text-emerald-950 shadow-sm"
                     : chosen
                       ? "bg-emerald-600 text-white"
                       : date === today
@@ -254,11 +263,11 @@ export function CocaPage() {
                           : item
                             ? "bg-emerald-50 text-emerald-800"
                             : "bg-gray-50 text-gray-700";
-                  return <button type="button" key={date} disabled={!day} aria-label={day ? `${formatDate(date)}${payment ? `, pagamento confirmado por ${payment.memberName}` : item ? ", visita agendada" : ", sem agendamento"}${!payment && item && forecast ? `, ${forecast.name}` : ""}` : undefined} title={payment ? `Coca paga por ${payment.memberName}` : item ? "Visita agendada" : "Sem visita agendada"} onClick={() => { if (!day) return; setSelectedDate(date); if (selectingDates && !item && !payment) setSelectedDates((dates) => dates.includes(date) ? dates.filter((value) => value !== date) : [...dates, date].sort()); }} className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-1 text-xs transition ${!day ? "bg-transparent" : statusClass} ${selectedDate === date ? "ring-2 ring-emerald-500" : ""}`}><span>{day}</span>{payment ? <span className="relative flex items-center justify-center"><CircleDollarSign className="size-7 text-lime-700" aria-hidden="true" /><Avatar name={payment.memberName} src={payment.memberPhoto} size="xs" className="absolute -bottom-1 -right-2 ring-2 ring-lime-100" /></span> : <CocaCalendarAvatar item={item} forecast={forecast} photo={person?.foto}/>} {item && !payment && <span className="size-1 rounded-full bg-emerald-600" />}</button>;
+                  return <button type="button" key={date} disabled={!day} aria-label={day ? `${formatDate(date)}${payment ? `, pagamento confirmado por ${payment.memberName}` : item ? ", visita agendada" : ", sem agendamento"}${!payment && item && forecast ? `, ${forecast.name}` : ""}` : undefined} title={payment ? `Coca paga por ${payment.memberName}` : item ? "Visita agendada" : "Sem visita agendada"} onClick={() => { if (!day) return; setSelectedDate(date); if (selectingDates && !item && !payment) setSelectedDates((dates) => dates.includes(date) ? dates.filter((value) => value !== date) : [...dates, date].sort()); }} className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-1 text-xs transition ${!day ? "bg-transparent" : statusClass} ${selectedDate === date ? "ring-2 ring-emerald-500" : ""}`}><span>{day}</span>{payment ? <MoneyBillIcon className="h-7 w-10 text-emerald-600" /> : <CocaCalendarAvatar item={item} forecast={forecast} photo={person?.foto}/>} {item && !payment && <span className="size-1 rounded-full bg-emerald-600" />}</button>;
                 })}
               </div>
               {selectingDates && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 p-3"><span className="text-sm font-medium text-emerald-900">{selectedDates.length} dia(s) selecionado(s)</span><div className="flex gap-2"><Button size="sm" variant="secondary" onClick={() => { setSelectingDates(false); setSelectedDates([]); }}>Cancelar</Button><Button size="sm" disabled={!selectedDates.length} onClick={() => setScheduleOpen(true)}>Agendar em lote</Button></div></div>}
-              <div className="flex flex-wrap gap-4 text-xs text-gray-500"><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-500" /> Visita agendada (com avatar)</span><span className="flex items-center gap-2"><CircleDollarSign className="size-4 text-amber-700" /> Coca paga</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-gray-400" /> Data passada</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-300 ring-2 ring-emerald-100" /> Hoje</span></div>
+              <div className="flex flex-wrap gap-4 text-xs text-gray-500"><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-500" /> Visita agendada (com avatar)</span><span className="flex items-center gap-2"><MoneyBillIcon className="h-4 w-6 text-emerald-600" /> Coca paga</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-gray-400" /> Data passada</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-300 ring-2 ring-emerald-100" /> Hoje</span></div>
               {selectedDate && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4"><div className="min-w-0"><p className="break-words text-sm font-bold text-gray-950">{formatDate(selectedDate)} · {selectedPayment ? `${selectedPayment.memberName} pagou` : forecastCocaMember(selectedDate, today, dashboard.order, dashboard.currentPosition, dashboard.schedule)?.name ?? "Sem previsão histórica"}</p><p className="text-xs text-gray-500">{selectedPayment ? `Pagamento confirmado em ${formatDateTime(selectedPayment.paidAt)}${selectedPayment.note ? ` · ${selectedPayment.note}` : ""}` : selectedSchedule ? selectedSchedule.note || "Visita agendada" : "Simulação: nenhuma visita agendada."}</p></div>{selectedSchedule && !selectedPayment && <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" leadingIcon={<Trash2 className="size-4" />} onClick={() => { if (!window.confirm("Remover esta marcação da agenda? O histórico de pagamentos será mantido.")) return; const request = cocaScheduleDeleteRequest(selectedSchedule.id); void runProtected(request, "Data removida da agenda.").then(() => setSelectedDate("")).catch(() => undefined); }}>Remover marcação</Button>}</div>}
             </CardContent>
           </Card>
