@@ -100,7 +100,7 @@ describe("derived member scores and ranking", () => {
 });
 
 describe("composite current status", () => {
-  it("uses the current update while retaining the latest populated value per field", () => {
+  it("uses only the values from the current update", () => {
     const updates = [
       makeUpdate({
         id: "aula",
@@ -132,8 +132,8 @@ describe("composite current status", () => {
 
     expect(getCurrentSnapshot(updates)).toEqual({
       update: updates[2],
-      aula: "Eliandro",
-      sala: "Lab 32",
+      aula: "",
+      sala: "",
       local: "Lanchonete",
     });
   });
