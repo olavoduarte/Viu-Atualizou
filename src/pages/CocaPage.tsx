@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  CircleDollarSign,
   GripVertical,
   History,
   Plus,
@@ -40,6 +41,17 @@ function localDateTimeValue(date = new Date()): string {
 
 function dateKey(value: string): string {
   return value.slice(0, 10);
+}
+
+function brazilDateKey(value: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(value));
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
 function formatDate(value: string): string {
@@ -138,7 +150,17 @@ export function CocaPage() {
     return map;
   }, [dashboard?.schedule]);
 
+  const paymentByDate = useMemo(() => {
+    const map = new Map<string, CocaDashboard["payments"][number]>();
+    dashboard?.payments.forEach((payment) => {
+      const key = brazilDateKey(payment.paidAt);
+      if (!map.has(key)) map.set(key, payment);
+    });
+    return map;
+  }, [dashboard?.payments]);
+
   const selectedSchedule = selectedDate ? scheduleByDate.get(selectedDate) : undefined;
+  const selectedPayment = selectedDate ? paymentByDate.get(selectedDate) : undefined;
   const currentMonthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(month);
   const today = dashboard?.today ?? dateKey(new Date().toISOString());
   const participantOptions = members.filter((member) => !dashboard?.order.some((item) => item.memberId === member.id));
@@ -217,15 +239,27 @@ export function CocaPage() {
                 {monthData.cells.map((day, index) => {
                   const date = day ? `${monthData.year}-${String(monthData.monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : `empty-${index}`;
                   const item = day ? scheduleByDate.get(date) : undefined;
+                  const payment = day ? paymentByDate.get(date) : undefined;
                   const chosen = selectedDates.includes(date);
                   const forecast = day && dashboard ? forecastCocaMember(date, today, dashboard.order, dashboard.currentPosition, dashboard.schedule) : null;
                   const person = forecast ? members.find((member) => member.id === forecast.memberId) : null;
-                  return <button type="button" key={date} disabled={!day} aria-label={day ? `${formatDate(date)}${item ? ", visita agendada" : ", sem agendamento"}${item && forecast ? `, ${forecast.name}` : ""}` : undefined} onClick={() => { if (!day) return; setSelectedDate(date); if (selectingDates && !item) setSelectedDates((dates) => dates.includes(date) ? dates.filter((value) => value !== date) : [...dates, date].sort()); }} className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-1 text-xs transition ${!day ? "bg-transparent" : chosen ? "bg-emerald-600 text-white" : date === today ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-300" : date < today ? "bg-gray-100 text-gray-400" : item ? "bg-emerald-50 text-emerald-800" : "bg-gray-50 text-gray-700"} ${selectedDate === date ? "ring-2 ring-emerald-500" : ""}`}><span>{day}</span><CocaCalendarAvatar item={item} forecast={forecast} photo={person?.foto}/>{item && <span className="size-1 rounded-full bg-emerald-600" />}</button>;
+                  const statusClass = payment
+                    ? "border border-amber-300 bg-amber-100 text-amber-950 shadow-sm"
+                    : chosen
+                      ? "bg-emerald-600 text-white"
+                      : date === today
+                        ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-300"
+                        : date < today
+                          ? "bg-gray-100 text-gray-400"
+                          : item
+                            ? "bg-emerald-50 text-emerald-800"
+                            : "bg-gray-50 text-gray-700";
+                  return <button type="button" key={date} disabled={!day} aria-label={day ? `${formatDate(date)}${payment ? `, pagamento confirmado por ${payment.memberName}` : item ? ", visita agendada" : ", sem agendamento"}${!payment && item && forecast ? `, ${forecast.name}` : ""}` : undefined} title={payment ? `Coca paga por ${payment.memberName}` : item ? "Visita agendada" : "Sem visita agendada"} onClick={() => { if (!day) return; setSelectedDate(date); if (selectingDates && !item && !payment) setSelectedDates((dates) => dates.includes(date) ? dates.filter((value) => value !== date) : [...dates, date].sort()); }} className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-1 text-xs transition ${!day ? "bg-transparent" : statusClass} ${selectedDate === date ? "ring-2 ring-emerald-500" : ""}`}><span>{day}</span>{payment ? <CircleDollarSign className="size-6" aria-hidden="true" /> : <CocaCalendarAvatar item={item} forecast={forecast} photo={person?.foto}/>} {item && !payment && <span className="size-1 rounded-full bg-emerald-600" />}</button>;
                 })}
               </div>
               {selectingDates && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 p-3"><span className="text-sm font-medium text-emerald-900">{selectedDates.length} dia(s) selecionado(s)</span><div className="flex gap-2"><Button size="sm" variant="secondary" onClick={() => { setSelectingDates(false); setSelectedDates([]); }}>Cancelar</Button><Button size="sm" disabled={!selectedDates.length} onClick={() => setScheduleOpen(true)}>Agendar em lote</Button></div></div>}
-              <div className="flex flex-wrap gap-4 text-xs text-gray-500"><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-500" /> Visita agendada (com avatar)</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-gray-400" /> Data passada</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-300 ring-2 ring-emerald-100" /> Hoje</span></div>
-              {selectedDate && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4"><div className="min-w-0"><p className="break-words text-sm font-bold text-gray-950">{formatDate(selectedDate)} · {forecastCocaMember(selectedDate, today, dashboard.order, dashboard.currentPosition, dashboard.schedule)?.name ?? "Sem previsão histórica"}</p><p className="text-xs text-gray-500">{selectedSchedule ? selectedSchedule.note || "Visita agendada" : "Simulação: nenhuma visita agendada."}</p></div>{selectedSchedule && <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" leadingIcon={<Trash2 className="size-4" />} onClick={() => { if (!window.confirm("Remover esta marcação da agenda? O histórico de pagamentos será mantido.")) return; const request = cocaScheduleDeleteRequest(selectedSchedule.id); void runProtected(request, "Data removida da agenda.").then(() => setSelectedDate("")).catch(() => undefined); }}>Remover marcação</Button>}</div>}
+              <div className="flex flex-wrap gap-4 text-xs text-gray-500"><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-500" /> Visita agendada (com avatar)</span><span className="flex items-center gap-2"><CircleDollarSign className="size-4 text-amber-700" /> Coca paga</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-gray-400" /> Data passada</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-300 ring-2 ring-emerald-100" /> Hoje</span></div>
+              {selectedDate && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4"><div className="min-w-0"><p className="break-words text-sm font-bold text-gray-950">{formatDate(selectedDate)} · {selectedPayment ? `${selectedPayment.memberName} pagou` : forecastCocaMember(selectedDate, today, dashboard.order, dashboard.currentPosition, dashboard.schedule)?.name ?? "Sem previsão histórica"}</p><p className="text-xs text-gray-500">{selectedPayment ? `Pagamento confirmado em ${formatDateTime(selectedPayment.paidAt)}${selectedPayment.note ? ` · ${selectedPayment.note}` : ""}` : selectedSchedule ? selectedSchedule.note || "Visita agendada" : "Simulação: nenhuma visita agendada."}</p></div>{selectedSchedule && !selectedPayment && <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" leadingIcon={<Trash2 className="size-4" />} onClick={() => { if (!window.confirm("Remover esta marcação da agenda? O histórico de pagamentos será mantido.")) return; const request = cocaScheduleDeleteRequest(selectedSchedule.id); void runProtected(request, "Data removida da agenda.").then(() => setSelectedDate("")).catch(() => undefined); }}>Remover marcação</Button>}</div>}
             </CardContent>
           </Card>
 
