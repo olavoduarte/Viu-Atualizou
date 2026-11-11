@@ -99,6 +99,10 @@ export function cocaPaymentRequest(
   };
 }
 
+export function cocaPaymentDeleteRequest(id: string): FaceVerificationRequest {
+  return { action: "COCA_DELETE_PAYMENT", payload: { id } };
+}
+
 export function cocaReorderRequest(orderedMemberIds: string[]): FaceVerificationRequest {
   return { action: "COCA_REORDER", payload: { orderedMemberIds } };
 }

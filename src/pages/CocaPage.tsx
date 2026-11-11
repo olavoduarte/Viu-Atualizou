@@ -23,10 +23,11 @@ import { useAppStore } from "../hooks/useAppStore";
 import {
   cocaParticipantRequest,
   cocaPaymentRequest,
+  cocaPaymentDeleteRequest,
   cocaReorderRequest,
   cocaSetCurrentRequest,
   cocaScheduleCreateRequest,
-  cocaScheduleDeleteRequest,
+    cocaScheduleDeleteRequest,
 } from "../services/operationService";
 import { executeCocaOperation, getCocaDashboard, type CocaDashboard, type CocaScheduleItem } from "../services/cocaService";
 import type { FaceVerificationRequest } from "../types";
@@ -196,6 +197,19 @@ export function CocaPage() {
     setPayerId("");
   };
 
+  const openPaymentForDate = (date: string) => {
+    setPaymentDate(`${date}T12:00`);
+    setPayerId(selectedPayment?.memberId ?? dashboard?.current.memberId ?? "");
+    setPaymentNote("");
+    setPaymentOpen(true);
+  };
+
+  const deletePayment = async (paymentId: string) => {
+    if (!window.confirm("Excluir este registro de pagamento? A confirmação facial será exigida.")) return;
+    await runProtected(cocaPaymentDeleteRequest(paymentId), "Registro de pagamento excluído.");
+    if (selectedPayment?.id === paymentId) setSelectedDate("");
+  };
+
   const submitSchedule = async () => {
     if (!selectedDates.length) return;
     const request = cocaScheduleCreateRequest(selectedDates, scheduleNote);
@@ -219,7 +233,7 @@ export function CocaPage() {
   };
 
   if (loading && !dashboard) {
-    return <div data-coca-loading="true" role="status" aria-busy="true" className="flex min-h-72 items-center justify-center text-sm text-gray-500"><RefreshCw className="mr-2 size-4 animate-spin" /> Carregando a Coca da Vez...</div>;
+    return <div data-coca-loading="true" role="status" aria-busy="true" className="flex min-h-[calc(100dvh-8rem)] w-full items-center justify-center px-6 text-center text-sm text-gray-500"><span className="inline-flex items-center"><RefreshCw className="mr-2 size-4 animate-spin" /> Carregando a Coca da Vez...</span></div>;
   }
 
   return (
@@ -268,13 +282,13 @@ export function CocaPage() {
               </div>
               {selectingDates && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 p-3"><span className="text-sm font-medium text-emerald-900">{selectedDates.length} dia(s) selecionado(s)</span><div className="flex gap-2"><Button size="sm" variant="secondary" onClick={() => { setSelectingDates(false); setSelectedDates([]); }}>Cancelar</Button><Button size="sm" disabled={!selectedDates.length} onClick={() => setScheduleOpen(true)}>Agendar em lote</Button></div></div>}
               <div className="flex flex-wrap gap-4 text-xs text-gray-500"><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-500" /> Visita agendada (com avatar)</span><span className="flex items-center gap-2"><MoneyBillIcon className="h-4 w-6 text-emerald-600" /> Coca paga</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-gray-400" /> Data passada</span><span className="flex items-center gap-2"><span className="size-2 rounded-full bg-emerald-300 ring-2 ring-emerald-100" /> Hoje</span></div>
-              {selectedDate && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4"><div className="min-w-0"><p className="break-words text-sm font-bold text-gray-950">{formatDate(selectedDate)} · {selectedPayment ? `${selectedPayment.memberName} pagou` : forecastCocaMember(selectedDate, today, dashboard.order, dashboard.currentPosition, dashboard.schedule)?.name ?? "Sem previsão histórica"}</p><p className="text-xs text-gray-500">{selectedPayment ? `Pagamento confirmado em ${formatDateTime(selectedPayment.paidAt)}${selectedPayment.note ? ` · ${selectedPayment.note}` : ""}` : selectedSchedule ? selectedSchedule.note || "Visita agendada" : "Simulação: nenhuma visita agendada."}</p></div>{selectedSchedule && !selectedPayment && <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" leadingIcon={<Trash2 className="size-4" />} onClick={() => { if (!window.confirm("Remover esta marcação da agenda? O histórico de pagamentos será mantido.")) return; const request = cocaScheduleDeleteRequest(selectedSchedule.id); void runProtected(request, "Data removida da agenda.").then(() => setSelectedDate("")).catch(() => undefined); }}>Remover marcação</Button>}</div>}
+              {selectedDate && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4"><div className="min-w-0"><p className="break-words text-sm font-bold text-gray-950">{formatDate(selectedDate)} · {selectedPayment ? `${selectedPayment.memberName} pagou` : forecastCocaMember(selectedDate, today, dashboard.order, dashboard.currentPosition, dashboard.schedule)?.name ?? "Sem previsão histórica"}</p><p className="text-xs text-gray-500">{selectedPayment ? `Pagamento confirmado em ${formatDateTime(selectedPayment.paidAt)}${selectedPayment.note ? ` · ${selectedPayment.note}` : ""}` : selectedSchedule ? selectedSchedule.note || "Visita agendada" : "Simulação: nenhuma visita agendada."}</p></div><div className="flex flex-wrap gap-2">{!selectedPayment && <Button size="sm" leadingIcon={<ClipboardCheck className="size-4" />} onClick={() => openPaymentForDate(selectedDate)}>Registrar pagador</Button>}{selectedPayment && <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" disabled={saving} leadingIcon={<Trash2 className="size-4" />} onClick={() => void deletePayment(selectedPayment.id).catch(() => undefined)}>Excluir pagamento</Button>}{selectedSchedule && !selectedPayment && <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" leadingIcon={<Trash2 className="size-4" />} onClick={() => { if (!window.confirm("Remover esta marcação da agenda? O histórico de pagamentos será mantido.")) return; const request = cocaScheduleDeleteRequest(selectedSchedule.id); void runProtected(request, "Data removida da agenda.").then(() => setSelectedDate("")).catch(() => undefined); }}>Remover marcação</Button>}</div></div>}
             </CardContent>
           </Card>
 
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]">
             <Card><CardContent className="space-y-4 p-4 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-gray-950">Ordem do rodízio</h2><p className="mt-1 text-sm text-gray-500">A ordem é global e compartilhada entre todos.</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" leadingIcon={<Users className="size-4" />} onClick={() => setParticipantOpen(true)}>Participantes</Button><Button size="sm" leadingIcon={<Save className="size-4" />} disabled={!draftChanged} loading={saving} onClick={() => void saveOrder().catch(() => undefined)}>Salvar ordem</Button></div></div>{orderDraft.map((memberId, index) => { const item = dashboard.order.find((candidate) => candidate.memberId === memberId); if (!item) return null; return <div key={memberId} className={`flex items-center gap-2 rounded-xl border p-2.5 sm:gap-3 sm:p-3 ${item.isCurrent ? "border-emerald-200 bg-emerald-50/60" : "border-gray-100 bg-white"}`}><GripVertical className="size-4 shrink-0 text-gray-300" /><span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600">{index + 1}</span><Avatar name={item.name} src={item.photo} size="sm" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-gray-950">{item.name}</p>{item.isCurrent && <p className="text-xs text-emerald-700">Paga agora</p>}</div><div className="flex shrink-0 gap-0.5"><Button variant="ghost" size="sm" onClick={() => moveOrder(index, -1)} disabled={index === 0 || saving} aria-label={`Mover ${item.name} para cima`}><ArrowLeft className="size-4" /></Button><Button variant="ghost" size="sm" onClick={() => moveOrder(index, 1)} disabled={index === orderDraft.length - 1 || saving} aria-label={`Mover ${item.name} para baixo`}><ArrowRight className="size-4" /></Button></div></div>; })}</CardContent></Card>
-            <Card><CardContent className="space-y-4 p-4 sm:p-6"><div><h2 className="font-bold text-gray-950">Histórico da Coca</h2><p className="mt-1 text-sm text-gray-500">Registros mais recentes primeiro.</p></div>{dashboard.payments.length === 0 ? <EmptyState icon={History} title="Nenhum pagamento ainda" description="O primeiro registro aparecerá aqui." /> : <div className="space-y-3">{dashboard.payments.slice(0, 8).map((payment) => <div key={payment.id} className="flex items-start gap-3 border-b border-gray-100 pb-3 last:border-0"><Avatar name={payment.memberName} src={payment.memberPhoto} size="sm" /><div className="min-w-0 flex-1"><p className="text-sm font-bold text-gray-950">{payment.memberName}</p><p className="text-xs text-gray-500">{formatDateTime(payment.paidAt)} · lançado por {payment.recordedByName}</p>{payment.note && <p className="mt-1 text-xs text-gray-600">{payment.note}</p>}</div><Check className="size-4 shrink-0 text-emerald-600" /></div>)}</div>}</CardContent></Card>
+            <Card><CardContent className="space-y-4 p-4 sm:p-6"><div><h2 className="font-bold text-gray-950">Histórico da Coca</h2><p className="mt-1 text-sm text-gray-500">Registros mais recentes primeiro.</p></div>{dashboard.payments.length === 0 ? <EmptyState icon={History} title="Nenhum pagamento ainda" description="O primeiro registro aparecerá aqui." /> : <div className="space-y-3">{dashboard.payments.slice(0, 8).map((payment) => <div key={payment.id} className="flex items-start gap-3 border-b border-gray-100 pb-3 last:border-0"><Avatar name={payment.memberName} src={payment.memberPhoto} size="sm" /><div className="min-w-0 flex-1"><p className="text-sm font-bold text-gray-950">{payment.memberName}</p><p className="text-xs text-gray-500">{formatDateTime(payment.paidAt)} · lançado por {payment.recordedByName}</p>{payment.note && <p className="mt-1 text-xs text-gray-600">{payment.note}</p>}</div><Check className="size-4 shrink-0 text-emerald-600" /><Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" disabled={saving} aria-label={`Excluir pagamento de ${payment.memberName}`} onClick={() => void deletePayment(payment.id).catch(() => undefined)}><Trash2 className="size-4" /></Button></div>)}</div>}</CardContent></Card>
           </div>
         </>
       )}
