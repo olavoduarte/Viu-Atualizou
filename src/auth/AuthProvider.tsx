@@ -123,6 +123,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     supabaseConfigurationError,
   );
   const requestIdRef = useRef(0);
+  const loginInProgress = useRef(false);
 
   const applyUser = useCallback(async (nextUser: User | null, preserveProfile = false) => {
     const requestId = ++requestIdRef.current;
@@ -181,7 +182,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       try {
         const { data, error } = await client.auth.getSession();
         if (error) throw error;
-        if (!active) return;
+        if (!active || loginInProgress.current) return;
         await applyUser(data.session?.user ?? null);
       } catch (error) {
         if (!active) return;
@@ -203,12 +204,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const {
       data: { subscription },
     } = client.auth.onAuthStateChange((event, session) => {
-      if (!active) return;
+      if (!active || loginInProgress.current) return;
+      if (event === "INITIAL_SESSION") {
+        return;
+      }
 
       // Keep Supabase auth callbacks synchronous. Profile loading starts after
       // the auth client releases its internal session lock.
       globalThis.setTimeout(() => {
-        if (!active) return;
+        if (!active || loginInProgress.current) return;
         // A pending email is an accepted Auth update, not a member profile change.
         if (event === "USER_UPDATED" && session?.user.new_email) {
           setUser(session.user);
@@ -267,6 +271,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
 
       const client = requireClient();
+      loginInProgress.current = true;
+      try {
       const { data, error } = await client.auth.signInWithPassword({
         email: normalizedEmail,
         password,
@@ -277,8 +283,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
 
       try {
-        const { error: sessionError } = await client.rpc("start_session_activity");
-        if (sessionError) {
+        const { data: sessionActive, error: sessionError } = await client.rpc("start_session_activity");
+        if (sessionError || !sessionActive) {
           throw new Error("Não foi possível iniciar sua sessão. Tente novamente.");
         }
         await applyUser(data.user);
@@ -286,6 +292,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
         await client.auth.signOut({ scope: "local" });
         await applyUser(null);
         throw memberError;
+      }
+      } finally {
+        loginInProgress.current = false;
       }
     },
     [applyUser],
@@ -327,12 +336,20 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const refreshUser = useCallback(async () => {
-    const { data, error } = await requireClient().auth.getUser();
+    loginInProgress.current = true;
+    try {
+    const client = requireClient();
+    const { data, error } = await client.auth.getUser();
     if (error || !data.user) {
       await applyUser(null);
       throw friendlyAuthError(error, "Sua sessão expirou. Entre novamente.");
     }
+    const { data: sessionActive, error: sessionError } = await client.rpc("start_session_activity");
+    if (sessionError || sessionActive !== true) throw new Error("Não foi possível iniciar sua sessão facial. Tente novamente.");
     await applyUser(data.user);
+    } finally {
+      loginInProgress.current = false;
+    }
   }, [applyUser]);
 
   const revalidatePassword = useCallback(
