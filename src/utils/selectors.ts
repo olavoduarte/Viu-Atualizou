@@ -62,21 +62,13 @@ export function getCurrentUpdate(updates: Update[]): Update | null {
   return sortUpdatesByCreation(updates)[0] ?? null;
 }
 
-function latestPopulatedValue(
-  updates: Update[],
-  field: "aula" | "sala" | "local",
-): string {
-  return sortUpdatesByCreation(updates).find((update) => update[field].trim())?.[
-    field
-  ] ?? "";
-}
-
 export function getCurrentSnapshot(updates: Update[]): CurrentSnapshot {
+  const update = getCurrentUpdate(updates);
   return {
-    update: getCurrentUpdate(updates),
-    aula: latestPopulatedValue(updates, "aula"),
-    sala: latestPopulatedValue(updates, "sala"),
-    local: latestPopulatedValue(updates, "local"),
+    update,
+    aula: update?.aula ?? "",
+    sala: update?.sala ?? "",
+    local: update?.local ?? "",
   };
 }
 
