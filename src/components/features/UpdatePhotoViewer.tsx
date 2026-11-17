@@ -33,7 +33,7 @@ export function UpdatePhotoViewer({ photo, update, member, onClose }: Props) {
   return <Modal open={valid} onOpenChange={(open) => { if (!open) onClose(); }} title="Foto da atualização" size="xl">
     {update && <div className="space-y-4">
       {current?.error ? <p role="alert" className="text-sm text-red-600">{current.error}</p> : current?.url ? (
-        <img src={current.url} alt={`Fotografia da atualização de ${member?.nome ?? "um membro"}`} loading="eager" fetchPriority="high" decoding="async" className="mx-auto max-h-[65dvh] w-full rounded-lg bg-gray-950 object-contain" onError={() => setImage({ id: photo!.id, error: "Não foi possível carregar a fotografia." })} />
+        <img src={current.url} alt={`Fotografia da atualização de ${member?.nome ?? "um membro"}`} className="mx-auto max-h-[65dvh] w-full rounded-lg bg-gray-950 object-contain" onError={() => setImage({ id: photo!.id, error: "Não foi possível carregar a fotografia." })} />
       ) : <p role="status" className="py-10 text-center text-sm text-gray-500">Carregando fotografia...</p>}
       <div className="space-y-1 text-sm text-gray-700">
         <p className="font-semibold text-gray-950">{member?.nome ?? "Membro do grupo"} · {formatDateTime(update.dataHora)}</p>

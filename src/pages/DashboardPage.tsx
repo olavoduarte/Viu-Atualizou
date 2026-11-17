@@ -59,7 +59,7 @@ export function DashboardPage() {
     title: update.descricao || update.tipo,
     description: members.find((person) => person.id === update.membroId)?.nome ?? "Membro do grupo",
     meta: `${formatDateTime(update.dataHora)}${update.local ? ` · ${update.local}` : ""}`,
-    image: photosByUpdate[update.id].thumbnailUrl,
+    image: photosByUpdate[update.id].imageUrl,
     type: update.tipo,
   }));
   const viewingUpdate: Update | null = updates.find((update) => update.id === viewingPhotoUpdateId) ?? null;

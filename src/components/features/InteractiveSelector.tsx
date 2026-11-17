@@ -86,7 +86,7 @@ export function InteractiveSelector({ options, onOpen }: Props) {
     onTouchStart={() => { setPaused(true); if (touchTimer.current) clearTimeout(touchTimer.current); touchTimer.current = setTimeout(() => setPaused(false), 15_000); }}>
     <div className="isel-list" role="radiogroup" aria-label="Momentos do grupo" onKeyDown={onKeyDown}>
       {options.map((option, index) => { const TypeIcon = TYPE_ICONS[option.type] ?? ImageIcon; return <button key={option.id} type="button" role="radio" aria-checked={index === active} tabIndex={index === active ? 0 : -1} className="isel-option" onClick={() => { if (index === active) onOpen(option.id); else setSelectedId(option.id); }} aria-label={`${option.title}. ${option.meta}. ${index === active ? "Abrir fotografia" : "Selecionar fotografia"}`}>
-        <img className="isel-image" src={option.image} alt="" loading="lazy" decoding="async" draggable={false} />
+        <img className="isel-image" src={option.image} alt="" loading="lazy" draggable={false} />
         <span className="isel-shade" aria-hidden="true" />
         <span className="isel-label"><span className="isel-icon"><TypeIcon size={20} aria-hidden="true" /></span><span className="isel-info"><strong>{option.title}</strong>{option.description && <span>{option.description}</span>}<small>{option.meta}</small></span></span>
       </button>; })}
