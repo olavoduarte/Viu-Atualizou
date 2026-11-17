@@ -11,7 +11,7 @@ import type { Member, Update } from "../types";
 
 const member: Member = { id: "member-1", nome: "Olavo", foto: null, createdAt: "2026-11-09T10:00:00Z" };
 const update: Update = { id: "update-1", membroId: member.id, tipo: "Aviso", aula: "", sala: "", local: "Faculdade", descricao: "Foto de hoje", dataHora: "2026-11-09T10:00:00Z", createdAt: "2026-11-09T10:00:00Z" };
-const photo: UpdatePhotoView = { id: "photo-1", updateId: update.id, memberId: member.id, storagePath: "private/full.jpg", thumbnailPath: "private/thumb.jpg", thumbnailUrl: "https://example.test/signed-thumbnail", imageUrl: "https://example.test/signed-full" };
+const photo: UpdatePhotoView = { id: "photo-1", updateId: update.id, memberId: member.id, storagePath: "private/full.jpg", thumbnailPath: "private/thumb.jpg", thumbnailUrl: "https://example.test/signed-thumbnail" };
 let container: HTMLDivElement;
 let root: Root;
 
@@ -33,7 +33,7 @@ describe("visualização de fotos vinculadas", () => {
     const snapshot = { update, aula: "", sala: "", local: update.local };
     const withPhoto = renderToStaticMarkup(<CurrentStatusCard snapshot={snapshot} member={member} photo={photo} onViewPhoto={() => {}} onNewUpdate={() => {}} onCopy={() => {}} />);
     expect(withPhoto).toContain("Ampliar foto");
-    expect(withPhoto).toContain(photo.imageUrl);
+    expect(withPhoto).toContain(photo.thumbnailUrl);
     const wrong = renderToStaticMarkup(<CurrentStatusCard snapshot={snapshot} member={member} photo={{ ...photo, updateId: "another" }} onViewPhoto={() => {}} onNewUpdate={() => {}} onCopy={() => {}} />);
     expect(wrong).not.toContain("Ampliar foto");
   });

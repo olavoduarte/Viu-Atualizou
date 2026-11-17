@@ -11,7 +11,6 @@ export interface UpdatePhotoView {
   storagePath: string;
   thumbnailPath: string;
   thumbnailUrl: string;
-  imageUrl: string;
 }
 
 interface PhotoRow {
@@ -38,14 +37,10 @@ export async function loadUpdatePhotos(updates: Update[]): Promise<Record<string
   const paths = rows.map((row) => row.thumbnail_path);
   const { data: signed, error: signError } = await client.storage.from(BUCKET).createSignedUrls(paths, URL_TTL_SECONDS);
   if (signError) throw new Error("Não foi possível abrir as fotografias privadas.");
-  const fullPaths = rows.map((row) => row.storage_path);
-  const { data: fullSigned, error: fullSignError } = await client.storage.from(BUCKET).createSignedUrls(fullPaths, URL_TTL_SECONDS);
-  if (fullSignError) throw new Error("Não foi possível abrir as fotografias privadas.");
   const result: Record<string, UpdatePhotoView> = {};
   for (const [index, row] of rows.entries()) {
     const url = signed?.[index]?.signedUrl;
-    const imageUrl = fullSigned?.[index]?.signedUrl;
-    if (!row.update_id || !url || signed?.[index]?.error || !imageUrl || fullSigned?.[index]?.error) continue;
+    if (!row.update_id || !url || signed?.[index]?.error) continue;
     result[row.update_id] = {
       id: row.id,
       updateId: row.update_id,
@@ -53,7 +48,6 @@ export async function loadUpdatePhotos(updates: Update[]): Promise<Record<string
       storagePath: row.storage_path,
       thumbnailPath: row.thumbnail_path,
       thumbnailUrl: url,
-      imageUrl,
     };
   }
   return result;
